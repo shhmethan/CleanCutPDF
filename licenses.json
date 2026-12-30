@@ -8,7 +8,7 @@
       "company": "CleanCutPDF Developer",
       "expires": "2099-01-01"
     },
-    "85f9e61f63bbb5179704c0b50ee765e4b711c949d9849c3428ad998d77260234": {
+    "0b10eb4881be2d3072b521cc4e4f4b8db8ab1d6cabaa56141234c2ec8d96f6fa": {
       "company": "Temp - Allen Barron, Inc",
       "expires": "2027-12-31"
     },
@@ -20,5 +20,8 @@
       "company": "Your Class Tutor",
       "expires": "2027-12-30"
     }
+  },
+  "replaced": {
+    "85f9e61f63bbb5179704c0b50ee765e4b711c949d9849c3428ad998d77260234": "0b10eb4881be2d3072b521cc4e4f4b8db8ab1d6cabaa56141234c2ec8d96f6fa"
   }
 }
