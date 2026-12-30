@@ -16,4 +16,8 @@
     <InternalsVisibleTo Include="CleanCutPDF.Core.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <AssemblyMetadata Include="CleanCutServerUrl" Value="$(CleanCutServerUrl)" />
+  </ItemGroup>
+
 </Project>

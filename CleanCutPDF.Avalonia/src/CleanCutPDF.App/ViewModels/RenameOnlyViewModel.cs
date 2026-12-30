@@ -65,13 +65,17 @@ public sealed partial class RenameOnlyViewModel : ObservableObject
     private readonly CrashLog _crashLog;
     private readonly AppLog _log;
     private readonly ExportHistory _history;
+    private readonly IShellService _shell;
     private RenameFileViewModel? _formFile;
     private bool _syncing;
 
     public RenameOnlyViewModel(IPdfEngine engine, PagePreviewService previews, WorkspaceStore workspaces,
         ISettingsService settings, IDialogService dialogs, RenameService rename, ClientSuggestions clients,
-        ActivityService activity, CrashLog crashLog, AppLog log, ToolsService tools, ExportHistory history)
+        ActivityService activity, CrashLog crashLog, AppLog log, ToolsService tools, ExportHistory history,
+        FolderShortcutsViewModel shortcuts, IShellService shell)
     {
+        Shortcuts = shortcuts;
+        _shell = shell;
         _history = history;
         _engine = engine;
         _previews = previews;
@@ -107,6 +111,18 @@ public sealed partial class RenameOnlyViewModel : ObservableObject
     public ObservableCollection<RenameFileViewModel> Files { get; } = [];
 
     public PdfPreviewViewModel Preview { get; }
+
+    public FolderShortcutsViewModel Shortcuts { get; }
+
+    /// <summary>Open Output Folder: where this page saves, which can differ from the default export folder.</summary>
+    [RelayCommand]
+    private async Task OpenOutputFolderAsync()
+    {
+        if (_shell.OpenFolder(OutputFolder, "Output folder") is { } error)
+        {
+            await _dialogs.ShowMessageAsync("Open Output Folder", error);
+        }
+    }
 
     public IReadOnlyList<string> WorkspaceNames => _workspaces.Catalog.WorkspaceNames;
 
@@ -419,7 +435,8 @@ public sealed partial class RenameOnlyViewModel : ObservableObject
 
     partial void OnClientNameChanged(string value)
     {
-        if (!_syncing && SelectedFile is { } file)
+        // The file always holds exactly what the box shows (see SplitRenameViewModel).
+        if (SelectedFile is { } file)
         {
             file.ClientName = value;
         }

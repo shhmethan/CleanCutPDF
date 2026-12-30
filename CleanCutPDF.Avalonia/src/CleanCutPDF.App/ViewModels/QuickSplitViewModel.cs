@@ -52,8 +52,10 @@ public sealed partial class QuickSplitViewModel : ObservableObject
     private bool _syncing;
 
     public QuickSplitViewModel(QuickSplitService service, ISettingsService settings, IDialogService dialogs,
-        IShellService shell, ActivityService activity, CrashLog crashLog, ToolsService tools)
+        IShellService shell, ActivityService activity, CrashLog crashLog, ToolsService tools,
+        FolderShortcutsViewModel shortcuts)
     {
+        Shortcuts = shortcuts;
         _tools = tools;
         _service = service;
         _settings = settings;
@@ -71,6 +73,8 @@ public sealed partial class QuickSplitViewModel : ObservableObject
     }
 
     public ObservableCollection<QuickSplitJobViewModel> Jobs { get; } = [];
+
+    public FolderShortcutsViewModel Shortcuts { get; }
 
     public IReadOnlyList<string> FilenameOrders { get; } = QuickSplitOrders.All;
 

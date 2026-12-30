@@ -27,6 +27,9 @@
     <DataTemplate DataType="vm:WorkspacesViewModel">
       <views:WorkspacesView />
     </DataTemplate>
+    <DataTemplate DataType="vm:FeedbackViewModel">
+      <views:FeedbackView />
+    </DataTemplate>
     <DataTemplate DataType="vm:HelpViewModel">
       <views:HelpView />
     </DataTemplate>
@@ -145,6 +148,9 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <!-- What this Part will be saved as (Split & Rename; Rename Only shows it under the form). -->
+          <TextBlock Text="{Binding FileNamePreview, StringFormat='Saves as: {0}'}" IsVisible="{Binding HasFileNamePreview}"
+                     Classes="muted filename" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
       </Border>
     </DataTemplate>

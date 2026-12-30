@@ -27,7 +27,7 @@ public sealed class FieldCondition
 public sealed class FieldDefinition
 {
     public const string DefaultDateFormat = "M-D-YYYY";
-    public static readonly IReadOnlyList<string> DateFormats = ["M-D-YYYY", "MM-DD-YYYY", "YYYY.MM.DD", "MMDDYY"];
+    public static readonly IReadOnlyList<string> DateFormats = ["M-D-YYYY", "MM-DD-YYYY", "YYYY-MM-DD", "YYYY.MM.DD", "MMDDYY"];
 
     public string Key { get; set; } = "";
     public string Label { get; set; } = "";

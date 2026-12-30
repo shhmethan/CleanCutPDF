@@ -11,7 +11,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Assets/Fonts: Caladea and Comic Neue (SIL Open Font License 1.1; the license files ship with them). -->
     <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CleanCutPDF.App.Tests" />
   </ItemGroup>
 
   <ItemGroup>

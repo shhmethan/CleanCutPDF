@@ -15,7 +15,12 @@ namespace CleanCutPDF.App.Services;
 /// </summary>
 public sealed class ThemeService
 {
-    /// <summary>The 1.x font choices; the default (Inter) is offered separately.</summary>
+    /// <summary>Fonts that ship inside the app, so they are there on every computer. The first is the default.</summary>
+    public static readonly IReadOnlyList<string> BundledFonts = ["Caladea", "Comic Neue", "Inter"];
+
+    private const string BundledFolder = "avares://CleanCutPDF/Assets/Fonts#";
+
+    /// <summary>The 1.x font choices, offered when Windows has them.</summary>
     public static readonly IReadOnlyList<string> FontChoices =
         ["Segoe UI", "Arial", "Tahoma", "Verdana", "Consolas", "Courier New"];
 
@@ -41,19 +46,57 @@ public sealed class ThemeService
         }
     }
 
+    /// <summary>
+    /// The font for a saved setting: a bundled font, one installed on this computer, or the
+    /// default when the saved one is blank or missing here (settings from another computer).
+    /// </summary>
+    public static FontFamily ResolveFont(string? saved)
+    {
+        var name = saved?.Trim() ?? "";
+        var bundled = BundledFonts.FirstOrDefault(f => f.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (bundled == "Inter")
+        {
+            return new FontFamily("fonts:Inter#Inter");
+        }
+
+        if (bundled is null && IsInstalled(name))
+        {
+            return new FontFamily(name);
+        }
+
+        return new FontFamily(BundledFolder + (bundled ?? BundledFonts[0]));
+    }
+
+    private static bool IsInstalled(string name)
+    {
+        try
+        {
+            return name.Length > 0 && FontManager.Current.SystemFonts.Any(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static void Apply(AppSettings settings)
     {
         var key = (settings.Theme, settings.Accent, settings.FontFamily, AppSettings.ClampFontSize(settings.FontSize));
 
         void ApplyNow()
         {
-            if (Application.Current is not { } app || _appliedKey == key)
+            if (Application.Current is not { } app)
+            {
+                return;
+            }
+
+            var merged = app.Resources.MergedDictionaries;
+            if (_appliedKey == key && _applied is not null && merged.Contains(_applied))
             {
                 return;
             }
 
             var resources = Build(key.Accent, key.FontFamily, key.Item4);
-            var merged = app.Resources.MergedDictionaries;
             merged.Add(resources);
             if (_applied is not null)
             {
@@ -102,18 +145,18 @@ public sealed class ThemeService
         resources["AppFontSizeIcon"] = size * 3;
         resources["ControlContentThemeFontSize"] = size; // Fluent text boxes, combo boxes, …
 
-        if (!string.IsNullOrWhiteSpace(fontFamily))
-        {
-            var family = new FontFamily(fontFamily);
-            resources["AppFontFamily"] = family;
-            resources["ContentControlThemeFontFamily"] = family;
-        }
+        // Headings use Comic Neue with the default font only: someone who picks a font gets it everywhere.
+        var family = ResolveFont(fontFamily);
+        resources["AppFontFamily"] = family;
+        resources["ContentControlThemeFontFamily"] = family;
+        resources["AppDisplayFontFamily"] = string.IsNullOrWhiteSpace(fontFamily) ? ResolveFont("Comic Neue") : family;
 
         return resources;
     }
 
     /// <summary>App brushes plus the Fluent accent ramp for one accent in one variant.</summary>
-    private sealed record Variant(string Accent, string AccentText, string Sidebar, string Card, string Border, string Preview)
+    private sealed record Variant(string Accent, string AccentText, string Sidebar, string Card, string Border, string Preview,
+        string Background, string Button)
     {
         public ResourceDictionary ToResources()
         {
@@ -125,6 +168,10 @@ public sealed class ThemeService
                 ["CardBorder"] = Brush(Border),
                 ["AccentText"] = Brush(AccentText),
                 ["PreviewBackground"] = Brush(Preview),
+                ["AppBackground"] = Brush(Background),
+                ["ButtonBackground"] = Brush(Button),
+                ["ButtonBackgroundPointerOver"] = new SolidColorBrush(Mix(Color.Parse(Button), accent, 0.12)),
+                ["ButtonBackgroundPressed"] = new SolidColorBrush(Mix(Color.Parse(Button), accent, 0.24)),
                 ["SystemAccentColor"] = accent,
                 ["SystemAccentColorDark1"] = Mix(accent, Colors.Black, 0.15),
                 ["SystemAccentColorDark2"] = Mix(accent, Colors.Black, 0.30),
@@ -147,15 +194,16 @@ public sealed class ThemeService
     {
         public static Palette For(AppAccent accent) => accent switch
         {
+            // Warm paper tones rather than cool grays; each accent tints them slightly.
             AppAccent.Green => new(
-                new("#2E8B57", "#24754A", "#EDF4EF", "#FFFFFF", "#D3DFD7", "#E2E9E4"),
-                new("#3FA36C", "#6FCF97", "#1E2621", "#283029", "#38443C", "#141A16")),
+                new("#2E8B57", "#1F6B42", "#EFF3E9", "#FEFFFB", "#D5DFCC", "#E5EADF", "#F9FBF5", "#DFE8D6"),
+                new("#3FA36C", "#6FCF97", "#20241F", "#2A2F28", "#3F473B", "#161914", "#1B1E19", "#384034")),
             AppAccent.Pink => new(
-                new("#E75480", "#C2386A", "#FDF0F5", "#FFFFFF", "#F3C6D4", "#F1E3E8"),
-                new("#E75480", "#FF8FB3", "#261E22", "#30272B", "#4A3840", "#1A1417")),
+                new("#E75480", "#B02E5F", "#FDF0F1", "#FFFDFD", "#F0CFD6", "#F3E5E7", "#FFF9F9", "#F8DFE5"),
+                new("#E75480", "#FF8FB3", "#282023", "#32292C", "#4C3B41", "#1B1517", "#201A1C", "#44353A")),
             _ => new(
-                new("#2F7BBF", "#2F7BBF", "#EEF2F6", "#FFFFFF", "#D5DCE3", "#E3E7EB"),
-                new("#3B8ED0", "#6CB2EB", "#1F242A", "#2A3036", "#3A424A", "#15191D"))
+                new("#2F7BBF", "#24689F", "#F4EFE7", "#FFFDFA", "#E4DACB", "#EAE3D8", "#FBF8F3", "#ECE4D8"),
+                new("#3B8ED0", "#6CB2EB", "#24221F", "#2E2B28", "#45403A", "#191715", "#1D1B19", "#3D3833"))
         };
     }
 }

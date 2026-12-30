@@ -11,7 +11,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CleanCutPDF.App.ViewModels;
 
-/// <summary>Folder shortcuts shown as buttons in Split &amp; Rename (1.x Manage Folders…).</summary>
+/// <summary>
+/// Folder shortcuts (1.x Manage Folders…). One instance is shared by Settings and
+/// by the buttons at the top right of Inbox, Split &amp; Rename, Rename Only, and Quick Split.
+/// </summary>
 public sealed partial class FolderShortcutsViewModel : ObservableObject
 {
     private static readonly IReadOnlyList<string> Icons = ["📁", "📂", "🗂️", "📥", "📤", "📌", "⭐", "⚡", "🧾", "💼"];
@@ -41,6 +44,11 @@ public sealed partial class FolderShortcutsViewModel : ObservableObject
 
     private void Sync(AppSettings current)
     {
+        if (Shortcuts.SequenceEqual(current.FolderShortcuts))
+        {
+            return; // Another setting changed; the buttons on screen stay as they are.
+        }
+
         Shortcuts.Clear();
         foreach (var shortcut in current.FolderShortcuts)
         {
@@ -103,6 +111,16 @@ public sealed partial class FolderShortcutsViewModel : ObservableObject
         if (shortcut is not null && _shell.OpenFolder(shortcut.Path, shortcut.Label) is { } error)
         {
             await _dialogs.ShowMessageAsync("Open Folder", error);
+        }
+    }
+
+    /// <summary>Open Output Folder: the default export folder.</summary>
+    [RelayCommand]
+    private async Task OpenOutputFolderAsync()
+    {
+        if (_shell.OpenFolder(_settings.Current.ExportFolder, "Default Export Folder") is { } error)
+        {
+            await _dialogs.ShowMessageAsync("Open Output Folder", error);
         }
     }
 

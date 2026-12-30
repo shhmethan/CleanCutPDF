@@ -317,8 +317,13 @@ public sealed class LicenseService(HttpClient http, AppPaths paths, CrashLog cra
     private async Task SaveRecordAsync(LicenseRecord record, CancellationToken cancellationToken) =>
         await AtomicFile.WriteAllTextAsync(paths.LicenseFile, JsonSerializer.Serialize(record, JsonOptions), cancellationToken);
 
+    /// <summary>
+    /// Also accepts a hand-typed date without the zeros (2027-3-31). It used to be
+    /// ignored, which turned a license with an end date into one that never expires.
+    /// </summary>
     private static DateOnly? ParseDate(string? value) =>
-        DateOnly.TryParseExact(value, "yyyy-MM-dd", out var date) ? date : null;
+        DateOnly.TryParseExact(value?.Trim(), "yyyy-M-d", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var date) ? date : null;
 
     private sealed record LicenseRecord(
         string KeyHash, string Company, DateOnly? Expires, DateTimeOffset? LastVerifiedUtc, bool Revoked = false);

@@ -1,15 +1,21 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CleanCutPDF.App.ViewModels"
+             xmlns:controls="using:CleanCutPDF.App.Controls"
+             xmlns:views="using:CleanCutPDF.App.Views"
              x:Class="CleanCutPDF.App.Views.RenameOnlyView"
              x:DataType="vm:RenameOnlyViewModel">
 
   <DockPanel Margin="24">
-    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
-      <TextBlock Text="Rename Only" Classes="page-title" />
-      <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Rename each PDF with the normal workspace fields. Each PDF is treated as one document; no SPLIT HERE markers are looked for, so files open right away. Drop PDFs here while this page is open. A file CleanCutPDF exported earlier gets its fields filled back in, so a mistake is quick to fix (choose &#x201C;Rename originals in place&#x201D; to fix the file itself)." />
-    </StackPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,0,12">
+      <StackPanel Spacing="4">
+        <TextBlock Text="Rename Only" Classes="page-title" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Rename each PDF with the normal workspace fields. Each PDF is treated as one document; no SPLIT HERE markers are looked for, so files open right away. Drop PDFs here while this page is open. A file CleanCutPDF exported earlier gets its fields filled back in, so a mistake is quick to fix (choose &#x201C;Rename originals in place&#x201D; to fix the file itself)." />
+      </StackPanel>
+      <views:FolderShortcutBar Grid.Column="1" MaxWidth="560" VerticalAlignment="Top" DataContext="{Binding Shortcuts}"
+                               OpenOutputCommand="{Binding $parent[UserControl].((vm:RenameOnlyViewModel)DataContext).OpenOutputFolderCommand}" />
+    </Grid>
 
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8" Margin="0,0,0,12">
       <Button Content="➕ Add PDFs…" Classes="accent" Command="{Binding AddPdfsCommand}" />
@@ -49,7 +55,7 @@
       </Border>
 
       <!-- Fields -->
-      <Border Grid.Column="1" Classes="card" Padding="0">
+      <Border Grid.Column="1" Classes="card" Padding="0" ClipToBounds="True">
         <DockPanel>
           <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,1,0,0" Padding="14,10">
             <StackPanel Spacing="6">
@@ -70,8 +76,7 @@
               <StackPanel Spacing="3">
                 <TextBlock Text="{Binding ClientLabel}" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                  <AutoCompleteBox Text="{Binding ClientName}" AsyncPopulator="{Binding ClientPopulator}"
-                                   FilterMode="None" MinimumPrefixLength="1" MinimumPopulateDelay="0"
+                  <controls:ClientNameBox Text="{Binding ClientName}" AsyncPopulator="{Binding ClientPopulator}"
                                    PlaceholderText="Client name (leave blank to omit)" AutomationProperties.Name="Client name" />
                   <Button Grid.Column="1" Content="Aa" Command="{Binding TitleCaseClientCommand}"
                           ToolTip.Tip="Convert the client name to title case" />
@@ -86,7 +91,7 @@
       <GridSplitter Grid.Column="2" Background="Transparent" ResizeDirection="Columns" />
 
       <!-- Preview -->
-      <Border Grid.Column="3" Classes="card" Padding="0">
+      <Border Grid.Column="3" Classes="card" Padding="0" ClipToBounds="True">
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6" Margin="12,10">
             <Button Content="← Prev" Command="{Binding Preview.PreviousPageCommand}" />

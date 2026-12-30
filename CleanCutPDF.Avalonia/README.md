@@ -17,8 +17,10 @@ dotnet run --project src/CleanCutPDF.App
 
 PDF paths passed on the command line are imported into the Inbox at startup.
 
+The server for license requests and feedback is separate from the app: see [server/README.md](server/README.md).
+
 Files the app keeps in its data folder: `settings.json`, `workspaces.json`, `sessions.json`,
-`export-history.log`, `license.json`, `update-cache.json`, `logs/`, and `crash.log`.
+`export-history.log`, `license.json`, `license-request.json` (while a request waits), `update-cache.json`, `logs/`, and `crash.log`.
 
 Requires the .NET 10 SDK. User data lives in `~/.cleancutpdf-next/`
 (`settings.json`, `license.json`, `update-cache.json`, `crash.log`); set
@@ -40,13 +42,13 @@ Requires the .NET 10 SDK. User data lives in `~/.cleancutpdf-next/`
 
 ## Releasing (Windows)
 
-1. Bump `<InformationalVersion>` in `Directory.Build.props` and add the changelog entry in `version.json`.
+1. Bump `<Version>` and `<InformationalVersion>` (major.minor.patch) in `Directory.Build.props` and add the changelog entry in `version.json`.
 2. `powershell -ExecutionPolicy Bypass -File packaging\build-installer.ps1 -WriteManifest`
    publishes a self-contained build, builds `packaging\out\CleanCutPDF-<version>-Setup.exe`, and
    writes its SHA-256 and download link into `version.json`.
 3. Create a GitHub release with the tag `v<version>` and attach that Setup.exe (the link in
    `version.json` points there).
-4. Commit and push. Installed copies see the new `version.json` on their next start and offer
+4. Commit and push, only after the release exists. Installed copies see the new `version.json` on their next start and offer
    **Install Update**.
 
 The installer puts CleanCutPDF in `%LOCALAPPDATA%\Programs\CleanCutPDF` (no administrator prompt),
@@ -82,7 +84,8 @@ CleanCutPDF.Avalonia/
 │       ├── ViewModels/
 │       ├── Views/
 │       └── Styles/
-└── tests/CleanCutPDF.Core.Tests/   xUnit tests for Core
+├── server/CleanCutPDF.Server/  license requests, feedback, and the admin page (not part of the app)
+└── tests/                      Core.Tests, App.Tests (the real app without a window), Server.Tests
 ```
 
 ## Responsiveness design
@@ -111,6 +114,7 @@ PDF thread (`PdfiumRuntime`).
 | bblanchon.PDFium.Win32 / .macOS | Native PDFium: rendering and text extraction | Apache-2.0 / BSD |
 | PDFsharp 6 | Writing split PDFs (Phase 2) | MIT |
 | xUnit | Tests | Apache-2.0 |
+| Caladea, Comic Neue (`src/CleanCutPDF.App/Assets/Fonts`) | Fonts | SIL OFL 1.1 (license texts beside the fonts) |
 
 PDFtoImage was considered but rejected: it requires SkiaSharp 4.x while
 Avalonia 12 ships SkiaSharp 3.x.

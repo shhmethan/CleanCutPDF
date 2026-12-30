@@ -1,17 +1,19 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CleanCutPDF.App.ViewModels"
+             xmlns:views="using:CleanCutPDF.App.Views"
              x:Class="CleanCutPDF.App.Views.QuickSplitView"
              x:DataType="vm:QuickSplitViewModel">
 
   <DockPanel Margin="24">
-    <Grid DockPanel.Dock="Top">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="900" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-    <StackPanel Spacing="6" Margin="0,0,0,14">
-      <TextBlock Text="⚡ Quick Split" Classes="page-title" />
-      <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="For batch scans where each client has only one document: place SPLIT HERE sheets between documents, scan everything in one pass, then open or drop the PDF here. Files are split automatically and saved to Quick Split Files/YYYY-MM-DD inside your export folder." />
-    </StackPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,0,14">
+      <StackPanel Spacing="4">
+        <TextBlock Text="⚡ Quick Split" Classes="page-title" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="For batch scans where each client has only one document: place SPLIT HERE sheets between documents, scan everything in one pass, then open or drop the PDF here. Files are split automatically and saved to Quick Split Files/YYYY-MM-DD inside your export folder." />
+      </StackPanel>
+      <views:FolderShortcutBar Grid.Column="1" MaxWidth="560" VerticalAlignment="Top" DataContext="{Binding Shortcuts}"
+                               OpenOutputCommand="{Binding $parent[UserControl].((vm:QuickSplitViewModel)DataContext).Shortcuts.OpenOutputFolderCommand}" />
     </Grid>
 
     <Grid DockPanel.Dock="Top">
@@ -60,7 +62,7 @@
       <StackPanel IsVisible="{Binding !HasJobs}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
                   IsHitTestVisible="False">
         <TextBlock Text="⚡" FontSize="{DynamicResource AppFontSizeIcon}" HorizontalAlignment="Center" />
-        <TextBlock Text="Drop one or more PDFs here" FontSize="{DynamicResource AppFontSizeHeader}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+        <TextBlock Text="Drop one or more PDFs here" Classes="display" FontSize="{DynamicResource AppFontSizeHeader}" FontWeight="SemiBold" HorizontalAlignment="Center" />
         <TextBlock Text="or click Open PDFs…" Classes="muted" HorizontalAlignment="Center" />
       </StackPanel>
     </Grid>

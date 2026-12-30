@@ -17,9 +17,11 @@ files from client/workspace fields).
 - Work directly in the files. Don't paste replacement code into chat, and don't zip.
 - **Never commit, push, publish, or upload.** The user pushes. When a phase is done, tell them
   explicitly when it's safe to push and give a commit message. Their convention is
-  `Working 2.0.0-alpha.N`. Give separate `git add CleanCutPDF.Avalonia`, `git commit`, and
+  `Working <version>` (for example `Working 2.0.0`), with **no `Co-Authored-By` line** and no other mention
+  of Claude. Give separate `git add CleanCutPDF.Avalonia`, `git commit`, and
   `git push origin master1` commands.
-- Before each push: bump `<InformationalVersion>` in `CleanCutPDF.Avalonia/Directory.Build.props`
+- Version numbers are plain `major.minor.patch` since 2.0.0 (no alpha/preview suffix).
+- Before each push: bump `<Version>` and `<InformationalVersion>` in `CleanCutPDF.Avalonia/Directory.Build.props`
   **and** `CleanCutPDF.Avalonia/version.json` (`version`, plus a new changelog entry at the top of
   `changelog`, written as plain-language user-facing notes). The user asks for this every time.
 - No destructive changes without approval. Explain before changing or removing files.
@@ -31,7 +33,7 @@ files from client/workspace fields).
 - A copy of the app is often running from **Visual Studio**. Don't kill it, and build test copies
   to a scratch folder (see Building).
 
-## Current status (latest pushed 2.x release commit: `Working 2.0.0-alpha.6 installer`)
+## Current status (latest pushed 2.x release commit: `Working 2.0.0-alpha.8`)
 
 Done and tested:
 
@@ -184,14 +186,44 @@ Done and tested:
     8.0.1, which got NuGet advisories (NU1902/NU1903) and broke the 0-warning build. PDFsharp is
     only used by the tests now (`TestPdf.cs`); moving it to the test project is a possible cleanup.
 
-Tests: `tests/CleanCutPDF.Core.Tests` (226) + `tests/CleanCutPDF.App.Tests` (47), all passing.
+- **2.0.0 (out of preview; built and tested, not pushed until the user says so)**:
+  - Blank pages: `BlankPageDetector` renders in color and also drops blank *colored* pages (the back of a
+    pink SPLIT HERE sheet). A Part that would become empty keeps its pages.
+  - `Views/FolderShortcutBar` (one shared `FolderShortcutsViewModel`) is on Inbox, Split & Rename, Rename Only,
+    and Quick Split, with or without an open PDF.
+  - `YYYY-MM-DD` date format. Each Part shows its file name (`PartViewModel.FileNamePreview`).
+  - `Controls/ClientNameBox`: puts the cursor back in the box after a mouse pick.
+  - `DocumentStore._openWhenReady`: opens a PDF that was still loading when the one before it was finished.
+  - Look: warm palettes in `ThemeService`, bundled fonts in `Assets/Fonts` (Caladea for text, Comic Neue for
+    headings via `AppDisplayFontFamily`, only with the default font). A missing saved font falls back to Caladea.
+  - Workspace sharing: `Core/Workspaces/WorkspaceSharing` (`.ccworkspace` JSON: workspaces and the fields they
+    use). Import asks about same names (keep both / replace) and about fields set up differently (keep mine / use
+    the file's); labels, defaults, required, and autofill become per-workspace overrides so other workspaces do
+    not change; a custom field of another type gets a new key. Backup in `backups/workspaces-*.json`. Import… and
+    Export… on the Workspaces page, or drop the file on the window.
+  - Server (`server/CleanCutPDF.Server`, ASP.NET Core, see `server/README.md`; not in the installer): license
+    requests, feedback with attachments, and the admin site `/admin/`. Keys are stored only as SHA-256 in
+    `licenses.json` (local test list by default, or GitHub with a token from `CLEANCUT_GITHUB_TOKEN`); the
+    requester's copy is RSA-encrypted to the app's own key. Never put that token in the app or the repo.
+  - The server runs on the user's laptop only while `server/Start Server.cmd` is open (`start-server.ps1`: Tailscale
+    Funnel on the laptop only; users need nothing). `AdminOnThisComputerOnly` (default) makes `/admin` 404 through the
+    public address. The app keeps feedback in `outbox/` (`FeedbackOutbox`) and unsent license requests in
+    `license-request.json`, asks `GET /api/alive`, and sends when the server is on. An error without a `code` is
+    from the tunnel, not our server (`ServerException.TryLater`): never treat it as a real answer.
+  - App side: `LicenseRequestClient` (separate from `LicenseService`), `FeedbackClient`, `ServerConnection`. Both
+    are hidden while `<CleanCutServerUrl>` in `Directory.Build.props` is blank (set
+    on 2026-12-30 to the laptop's Tailscale address; renaming the laptop there breaks it). `CLEANCUTPDF_SERVER` overrides it; `CLEANCUTPDF_LICENSE_LIST` works in debug builds only.
+  - License end dates without zeros (`2027-3-31`) are now read; before, they meant "never expires".
+
+Tests: `Core.Tests` (269) + `App.Tests` (71) + `Server.Tests` (39), all passing. `App.Tests` runs one test at a
+time (Avalonia has one UI thread per process); `TestHost` runs the whole app on a throwaway folder, and
+`CLEANCUTPDF_TEST_SHOTS=<folder>` saves screenshots of every page.
 `App.Tests` has `Avalonia.Headless` (plain package; `Avalonia.Headless.XUnit` 12 needs xunit v3):
 `HeadlessApp.RunAsync` runs a test body on a windowless UI thread with real controls and input.
 
 ### Remaining
 
-- All seven phases are built. Left: drop the "alpha/preview" label, decide when 2.x replaces
-  1.x (`legacy_upgrade`), code signing (installers are unsigned), and a real macOS build.
+- All seven phases are built. Left: code signing (installers are unsigned), and a real macOS build.
 
 ## Repository layout (2.x)
 
@@ -337,9 +369,10 @@ User data for 2.x: `~/.cleancutpdf-next/`, containing `settings.json`, `workspac
 - Importing 1.x data into a test profile brings the user's real open PDFs (client files) into
   that profile's Inbox and sets its export folder to the real one. Don't open or export them.
 
-- `CleanCutPDF.Avalonia/src/CleanCutPDF.Core/AppInfo.cs` has `ReferenceLegacyVersion = "2.0.0"`.
-  It should probably be `"1.10.1"`, but it was changed outside the session, so it was left alone
-  and flagged. The About text shows "modeled on v2.0.0".
+- **`Passkeys.txt` (plaintext license keys) is tracked and public on GitHub.** The user was told to replace those
+  keys. Never print, commit, or stage it.
+- Release order: create the GitHub release with the installer first, then push `version.json`. Rebuilding the
+  installer changes its SHA-256, so always finish with `build-installer.ps1 -WriteManifest`.
 - The user's 1.x Accounting filename template is `{client}{revoked}_{agency_description}` (no
   underscore after `{client}`). Flagged as possibly unintended, and not changed.
 - Avalonia 12 API notes: `DragEventArgs.DataTransfer.TryGetFiles()`; clipboard

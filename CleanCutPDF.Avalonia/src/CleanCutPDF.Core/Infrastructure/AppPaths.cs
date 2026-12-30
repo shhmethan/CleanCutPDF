@@ -25,6 +25,10 @@ public sealed class AppPaths
     public string SessionsFile => Path.Combine(DataDirectory, "sessions.json");
     public string ExportHistoryFile => Path.Combine(DataDirectory, "export-history.log");
     public string LicenseFile => Path.Combine(DataDirectory, "license.json");
+    /// <summary>A license request that is waiting for an answer, with the key that opens the answer.</summary>
+    public string LicenseRequestFile => Path.Combine(DataDirectory, "license-request.json");
+    /// <summary>Feedback that waits for the server to be online.</summary>
+    public string OutboxDirectory => Path.Combine(DataDirectory, "outbox");
     public string UpdateCacheFile => Path.Combine(DataDirectory, "update-cache.json");
 
     /// <summary>The 1.x license file. Read once to carry an existing activation forward; never written.</summary>

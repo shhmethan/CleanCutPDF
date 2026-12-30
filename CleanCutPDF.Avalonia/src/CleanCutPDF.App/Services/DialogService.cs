@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 
 namespace CleanCutPDF.App.Services;
@@ -11,7 +12,12 @@ namespace CleanCutPDF.App.Services;
 public interface IDialogService
 {
     Task<IReadOnlyList<string>> PickPdfFilesAsync(string title);
+    Task<IReadOnlyList<string>> PickFilesAsync(string title, string typeName, IReadOnlyList<string> extensions);
     Task<string?> PickFolderAsync(string title);
+
+    /// <summary>The picture on the clipboard as PNG, or null when there is none.</summary>
+    Task<byte[]?> ReadClipboardPictureAsync();
+
     Task ShowMessageAsync(string title, string message);
     Task<bool> ConfirmAsync(string title, string message, string confirmText = "OK", string cancelText = "Cancel");
 
@@ -67,13 +73,36 @@ public sealed class WindowDialogService : IDialogService
         }
     }
 
-    public async Task<IReadOnlyList<string>> PickPdfFilesAsync(string title)
+    public async Task<byte[]?> ReadClipboardPictureAsync()
+    {
+        if (RequireOwner().Clipboard is not { } clipboard)
+        {
+            return null;
+        }
+
+        using var picture = await clipboard.TryGetBitmapAsync();
+        if (picture is null)
+        {
+            return null;
+        }
+
+        using var png = new MemoryStream();
+        picture.Save(png, PngBitmapEncoderOptions.Default);
+        return png.ToArray();
+    }
+
+    public Task<IReadOnlyList<string>> PickPdfFilesAsync(string title) => PickAsync(title, PdfFiles);
+
+    public Task<IReadOnlyList<string>> PickFilesAsync(string title, string typeName, IReadOnlyList<string> extensions) =>
+        PickAsync(title, new FilePickerFileType(typeName) { Patterns = extensions.Select(e => "*" + e).ToList() });
+
+    private async Task<IReadOnlyList<string>> PickAsync(string title, FilePickerFileType type)
     {
         var files = await RequireOwner().StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = title,
             AllowMultiple = true,
-            FileTypeFilter = [PdfFiles]
+            FileTypeFilter = [type]
         });
         return files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
     }

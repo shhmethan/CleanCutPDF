@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CleanCutPDF.App\CleanCutPDF.App.csproj" />
+    <!-- The app is tested against the real server, on this computer only. -->
+    <ProjectReference Include="..\..\server\CleanCutPDF.Server\CleanCutPDF.Server.csproj" />
   </ItemGroup>
 
   <ItemGroup>

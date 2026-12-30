@@ -48,6 +48,13 @@ public sealed partial class PartViewModel : ObservableObject
     public IReadOnlyList<string> TopNotes { get; }
     public IReadOnlyList<string> EndNotes { get; }
 
+    /// <summary>The file name this Part will be saved under ("" where the page shows it elsewhere).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFileNamePreview))]
+    public partial string FileNamePreview { get; set; } = "";
+
+    public bool HasFileNamePreview => FileNamePreview.Length > 0;
+
     public FieldViewModel? Field(string key) => Fields.FirstOrDefault(f => f.Key == key);
 
     public PartValues Values() => new(Fields.ToDictionary(f => f.Key, f => f.Value));
@@ -118,6 +125,9 @@ public sealed class WorkspaceFormViewModel
     /// <summary>Raised after any field value changes (used to schedule a session save).</summary>
     public event EventHandler? Changed;
 
+    /// <summary>Raised for each Part whose values changed (autofill can change several).</summary>
+    public event EventHandler<PartViewModel>? PartChanged;
+
     public List<Dictionary<string, string>> Capture() =>
         Parts.Select(p => p.Fields.ToDictionary(f => f.Key, f => f.Value)).ToList();
 
@@ -143,6 +153,7 @@ public sealed class WorkspaceFormViewModel
         foreach (var part in Parts)
         {
             RefreshVisibility(part);
+            PartChanged?.Invoke(this, part);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -183,6 +194,7 @@ public sealed class WorkspaceFormViewModel
         }
 
         RefreshVisibility(part);
+        PartChanged?.Invoke(this, part);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

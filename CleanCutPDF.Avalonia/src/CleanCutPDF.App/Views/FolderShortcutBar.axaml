@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CleanCutPDF.App.ViewModels"
+             xmlns:models="using:CleanCutPDF.Core.Models"
+             xmlns:controls="using:CleanCutPDF.App.Controls"
+             x:Class="CleanCutPDF.App.Views.FolderShortcutBar"
+             x:Name="Bar"
+             x:DataType="vm:FolderShortcutsViewModel">
+
+  <!-- The user's folder shortcuts, top right on every page that works with PDFs. Wraps rather than hiding any. -->
+  <WrapPanel ItemSpacing="6" LineSpacing="6" ItemsAlignment="End">
+    <Button Content="📁 Open Output Folder" Command="{Binding #Bar.OpenOutputCommand}" />
+    <ItemsControl ItemsSource="{Binding Shortcuts}" IsVisible="{Binding !IsEmpty}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel ItemSpacing="6" LineSpacing="6" ItemsAlignment="End" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="models:FolderShortcut">
+          <Button Classes="shortcut" Content="{Binding}" ToolTip.Tip="{Binding Path}"
+                  AutomationProperties.Name="{Binding Label, StringFormat='Open folder {0}'}"
+                  Background="{Binding Color, Converter={x:Static controls:HexToBrushConverter.Background}}"
+                  Foreground="{Binding Color, Converter={x:Static controls:HexToBrushConverter.Foreground}}"
+                  Command="{Binding #Bar.((vm:FolderShortcutsViewModel)DataContext).OpenCommand}"
+                  CommandParameter="{Binding}">
+            <Button.ContentTemplate>
+              <DataTemplate x:DataType="models:FolderShortcut">
+                <TextBlock>
+                  <Run Text="{Binding Icon}" />
+                  <Run Text=" " />
+                  <Run Text="{Binding Label}" />
+                </TextBlock>
+              </DataTemplate>
+            </Button.ContentTemplate>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </WrapPanel>
+</UserControl>

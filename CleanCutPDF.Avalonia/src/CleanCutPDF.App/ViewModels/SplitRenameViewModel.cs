@@ -43,8 +43,9 @@ public sealed partial class SplitRenameViewModel : ObservableObject
     public SplitRenameViewModel(DocumentStore store, NavigationService navigation, PagePreviewService previews,
         WorkspaceStore workspaces, ISettingsService settings, IDialogService dialogs, IShellService shell,
         ExportService export, ActivityService activity, CrashLog crashLog, AppLog log, ClientSuggestions clients,
-        ToolsService tools)
+        ToolsService tools, FolderShortcutsViewModel shortcuts)
     {
+        Shortcuts = shortcuts;
         _tools = tools;
         _clients = clients;
         _store = store;
@@ -89,13 +90,14 @@ public sealed partial class SplitRenameViewModel : ObservableObject
             _syncing = true;
             MakeClientFolder = current.MakeClientFolder;
             _syncing = false;
-            OnPropertyChanged(nameof(FolderShortcuts));
             OnPropertyChanged(nameof(ShowNoSplitWarning));
         };
         MakeClientFolder = _settings.Current.MakeClientFolder;
     }
 
     public PdfPreviewViewModel Preview { get; }
+
+    public FolderShortcutsViewModel Shortcuts { get; }
 
     public DocumentItemViewModel? Document => _store.ActiveDocument;
 
@@ -179,32 +181,42 @@ public sealed partial class SplitRenameViewModel : ObservableObject
     /// <summary>Client-name suggestions, asked for by the box itself as the user types.</summary>
     public Func<string?, CancellationToken, Task<IEnumerable<object>>> ClientPopulator => _clients.PopulateAsync;
 
-    public IReadOnlyList<Core.Models.FolderShortcut> FolderShortcuts => _settings.Current.FolderShortcuts;
-
-    [RelayCommand]
-    private async Task OpenOutputFolderAsync()
-    {
-        if (_shell.OpenFolder(_settings.Current.ExportFolder, "Default Export Folder") is { } error)
-        {
-            await _dialogs.ShowMessageAsync("Open Output Folder", error);
-        }
-    }
-
-    [RelayCommand]
-    private async Task OpenShortcutAsync(Core.Models.FolderShortcut? shortcut)
-    {
-        if (shortcut is not null && _shell.OpenFolder(shortcut.Path, shortcut.Label) is { } error)
-        {
-            await _dialogs.ShowMessageAsync("Open Folder", error);
-        }
-    }
-
     partial void OnClientNameChanged(string value)
     {
-        if (!_syncing && Document is { } document)
+        // The document always holds exactly what the box shows, even when the box answers a
+        // change made by the app (switching PDFs) with one of its own.
+        if (Document is { } document && document.ClientName != value)
         {
             document.ClientName = value;
             _store.RequestSave();
+        }
+
+        UpdateFileNames();
+    }
+
+    /// <summary>The file name each Part will be saved under, kept current while typing.</summary>
+    private void UpdateFileNames()
+    {
+        foreach (var part in Parts)
+        {
+            UpdateFileName(part);
+        }
+    }
+
+    private void UpdateFileName(PartViewModel part)
+    {
+        if (Form is null)
+        {
+            return;
+        }
+
+        try
+        {
+            part.FileNamePreview = RenameService.ProposedName(Form.Workspace, ClientName, part.Values());
+        }
+        catch (FormatException error)
+        {
+            part.FileNamePreview = error.Message;
         }
     }
 
@@ -460,6 +472,7 @@ public sealed partial class SplitRenameViewModel : ObservableObject
         if (Form is not null)
         {
             Form.Changed -= OnFormChanged;
+            Form.PartChanged -= OnPartChanged;
         }
 
         if (document is null || document.Detection is not (DetectionState.Done or DetectionState.Failed))
@@ -488,6 +501,8 @@ public sealed partial class SplitRenameViewModel : ObservableObject
         Form = new WorkspaceFormViewModel(workspace, document.Ranges, saved, page => Preview.ShowPage(page),
             DateOnly.FromDateTime(DateTime.Today));
         Form.Changed += OnFormChanged;
+        Form.PartChanged += OnPartChanged;
+        UpdateFileNames();
         _log.Debug("Editor", $"{document.FileName}: form built with {Form.Parts.Count} part(s)");
 
         OnPropertyChanged(nameof(IsFormReady));
@@ -498,4 +513,6 @@ public sealed partial class SplitRenameViewModel : ObservableObject
     }
 
     private void OnFormChanged(object? sender, EventArgs e) => _store.RequestSave();
+
+    private void OnPartChanged(object? sender, PartViewModel part) => UpdateFileName(part);
 }

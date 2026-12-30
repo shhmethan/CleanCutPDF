@@ -1,9 +1,24 @@
 {
-  "version": "2.0.0-alpha.8",
-  "download_url": "https://github.com/shhmethan/CleanCutPDF/releases/download/v2.0.0-alpha.8/CleanCutPDF-2.0.0-alpha.8-Setup.exe",
-  "sha256": "6b1cfe60fd83f42ee034c7b654db66dfa67830ff690cfdc83c5916eaf9332cd1",
+  "version": "2.0.0",
+  "download_url": "https://github.com/shhmethan/CleanCutPDF/releases/download/v2.0.0/CleanCutPDF-2.0.0-Setup.exe",
+  "sha256": "9107f3204689754976196f318c11cfbb7396baab74d0b3dddd1f1207dd3f322f",
   "legacy_upgrade": true,
   "changelog": {
+    "2.0.0": [
+      "CleanCutPDF 2 is out of preview. Version numbers are now simply major.minor.patch.",
+      "Blank pages on colored paper are now removed too, such as the empty back of a pink SPLIT HERE sheet that used to end up as the first page of the next document.",
+      "Your folder shortcuts and Open Output Folder are now always at the top right of Inbox, Split & Rename, Rename Only, and Quick Split, even before a PDF is open.",
+      "Date fields can use the YYYY-MM-DD format (for example 2026-08-05). Choose it for a date field in the Field Library on the Workspaces page.",
+      "Share workspaces: Export on the Workspaces page saves one or all of them to a file, and Import adds them on another computer. You can also drop the file on the window. You are asked before anything of yours would change.",
+      "New Feedback page: send a problem or an idea from inside the app, with screenshots and example files. If it cannot be delivered right away, it is saved and sent by itself later while CleanCutPDF is open.",
+      "No license yet? Request a License on the lock screen asks for one, and the app unlocks by itself once it is approved.",
+      "Each Part now shows the file name it will be saved as while you type, including Revoked.",
+      "Fixed: after you clicked a client name suggestion with the mouse, typing did nothing until you clicked the box again.",
+      "Fixed: a PDF that was still loading when you finished the one before it now opens by itself.",
+      "A warmer look with rounder corners and new fonts: Caladea for text and Comic Neue for headings. You can still choose another font in Settings, and light, dark, and the color themes work as before.",
+      "Fixed: the Zoom button above the page preview could be cut off in a narrow window.",
+      "Fixed: a license end date written without zeros (2027-3-31) was ignored."
+    ],
     "2.0.0-alpha.8": [
       "Client name suggestions now list every match instead of only three, with a scroll bar when there are many (for example several clients with the same last name).",
       "You can stop a misspelled client name from being suggested: right-click it on the Logs page and choose Stop Suggesting, or hide it in Settings under Client name suggestions. Your log is not changed, Show Again brings a name back, and a hidden name comes back by itself if you export it again.",

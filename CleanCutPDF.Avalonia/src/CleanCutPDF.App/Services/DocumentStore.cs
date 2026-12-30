@@ -45,6 +45,7 @@ public sealed partial class DocumentStore : ObservableObject
     private readonly SemaphoreSlim _backgroundDetection = new(1, 1);
     private CancellationTokenSource? _pendingSave;
     private bool _restoring;
+    private bool _openWhenReady;
 
     public DocumentStore(IPdfEngine engine, PagePreviewService previews, ISettingsService settings,
         ActivityService activity, CrashLog crashLog, AppLog log, SessionStore sessions)
@@ -83,6 +84,7 @@ public sealed partial class DocumentStore : ObservableObject
 
     partial void OnActiveDocumentChanged(DocumentItemViewModel? value)
     {
+        _openWhenReady = false; // Whatever is shown now was chosen after the wait began.
         if (value is { IsReady: true, Detection: DetectionState.NotStarted })
         {
             _ = DetectAsync(value, jumpQueue: true);
@@ -170,6 +172,11 @@ public sealed partial class DocumentStore : ObservableObject
                 item.PageCount = info.PageCount;
                 item.Signature = info.Signature;
                 item.State = DocumentLoadState.Ready;
+                if (_openWhenReady && ActiveDocument is null)
+                {
+                    ActiveDocument = item; // The PDF before it was finished while this one was still loading.
+                }
+
                 _log.Info("Import", $"Opened {item.FileName}: {info.PageCount} page(s) in " +
                                     $"{System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:N0} ms");
             }
@@ -333,6 +340,7 @@ public sealed partial class DocumentStore : ObservableObject
             _ = ForgetAsync(item.FilePath);
         }
 
+        _openWhenReady = openNext && ActiveDocument is null && Documents.Any(d => d.State == DocumentLoadState.Loading);
         RequestSave();
     }
 

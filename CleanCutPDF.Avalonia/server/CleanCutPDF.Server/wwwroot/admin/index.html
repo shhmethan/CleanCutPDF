@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>CleanCutPDF Admin</title>
+  <link rel="stylesheet" href="admin.css">
+  <script src="admin.js" defer></script>
+</head>
+<body>
+  <main id="signin" class="signin" hidden>
+    <form id="signin-form" class="card">
+      <h1>CleanCutPDF Admin</h1>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <p id="signin-error" class="error" role="alert"></p>
+      <button class="primary">Sign In</button>
+    </form>
+  </main>
+
+  <div id="app" hidden>
+    <header>
+      <h1>CleanCutPDF Admin</h1>
+      <nav id="tabs" aria-label="Sections">
+        <button data-tab="requests">Requests <span id="pending-count" class="count" hidden></span></button>
+        <button data-tab="feedback">Feedback <span id="feedback-count" class="count" hidden></span></button>
+        <button data-tab="licenses">Licenses</button>
+        <button data-tab="audit">Audit Log</button>
+      </nav>
+      <button id="signout">Sign Out</button>
+    </header>
+    <p id="list-name" class="muted"></p>
+    <p id="notice" class="error" role="alert" hidden></p>
+    <div class="tools">
+      <div id="filters" class="filters"></div>
+      <input id="search" type="search" placeholder="Search" aria-label="Search">
+      <button id="refresh">Refresh</button>
+    </div>
+    <div class="columns">
+      <section id="list" aria-label="List"></section>
+      <section id="detail" aria-label="Details" aria-live="polite"></section>
+    </div>
+  </div>
+
+  <dialog id="dialog"><form method="dialog" id="dialog-form"></form></dialog>
+</body>
+</html>

@@ -110,16 +110,7 @@ public sealed partial class LicenseViewModel(
         Message = "Checking your license…";
         try
         {
-            using var _ = activity.Begin("Activating license");
-            var result = await licenses.ActivateAsync(KeyInput);
-            log.Info("License", $"Activation attempt: {result.Outcome}");
-            Message = result.Message;
-            if (result.Outcome == LicenseCheckOutcome.Verified)
-            {
-                KeyInput = "";
-                ApplyState(result.State);
-                activity.Report(result.Message);
-            }
+            Message = (await ActivateKeyAsync(KeyInput)).Message;
         }
         catch (Exception error)
         {
@@ -130,6 +121,22 @@ public sealed partial class LicenseViewModel(
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>Checks a key against the license list and unlocks the app when it is valid.</summary>
+    public async Task<LicenseCheckResult> ActivateKeyAsync(string key)
+    {
+        using var _ = activity.Begin("Activating license");
+        var result = await licenses.ActivateAsync(key);
+        log.Info("License", $"Activation attempt: {result.Outcome}");
+        if (result.Outcome == LicenseCheckOutcome.Verified)
+        {
+            KeyInput = "";
+            ApplyState(result.State);
+            activity.Report(result.Message);
+        }
+
+        return result;
     }
 
     private bool CanActivate() => !IsBusy && KeyInput.Trim().Length > 0;

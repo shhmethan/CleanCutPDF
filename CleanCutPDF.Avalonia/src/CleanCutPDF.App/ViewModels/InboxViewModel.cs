@@ -55,8 +55,10 @@ public sealed partial class InboxViewModel : ObservableObject
     private bool _rebuilding;
 
     public InboxViewModel(DocumentStore store, IDialogService dialogs, ActivityService activity,
-        NavigationService navigation, ISettingsService settings, WorkspaceStore workspaces, AppLog log, ToolsService tools)
+        NavigationService navigation, ISettingsService settings, WorkspaceStore workspaces, AppLog log, ToolsService tools,
+        FolderShortcutsViewModel shortcuts)
     {
+        Shortcuts = shortcuts;
         _tools = tools;
         _store = store;
         _dialogs = dialogs;
@@ -71,6 +73,8 @@ public sealed partial class InboxViewModel : ObservableObject
         _store.Folders.CollectionChanged += (_, _) => RebuildRows();
         RebuildRows();
     }
+
+    public FolderShortcutsViewModel Shortcuts { get; }
 
     /// <summary>Folder headings and documents, flattened for a fast virtualized list.</summary>
     public ObservableCollection<object> Rows { get; } = [];

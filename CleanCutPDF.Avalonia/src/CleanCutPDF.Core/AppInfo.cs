@@ -7,9 +7,7 @@ public static class AppInfo
 {
     public const string ProductName = "CleanCutPDF";
 
-    /// <summary>Last version of the Python application this build was modeled on.</summary>
-    public const string ReferenceLegacyVersion = "2.0.0";
-
+    /// <summary>major.minor.patch, from InformationalVersion in Directory.Build.props.</summary>
     public static string Version { get; } =
         typeof(AppInfo).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?

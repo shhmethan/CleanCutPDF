@@ -58,6 +58,30 @@ public sealed class WorkspaceStore(AppPaths paths, AppLog? log = null)
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Adds workspaces from a shared file. The workspaces as they were are copied to the backups folder first.</summary>
+    public async Task<WorkspaceImportResult> ImportAsync(WorkspaceCatalog shared, SameNameChoice sameName, bool useSharedFields)
+    {
+        // On a copy: when anything fails, the workspaces in use are untouched.
+        var before = Catalog;
+        var json = JsonSerializer.Serialize(before, JsonOptions);
+        var changed = JsonSerializer.Deserialize<WorkspaceCatalog>(json, JsonOptions)!;
+        var result = WorkspaceSharing.Import(changed, shared, sameName, useSharedFields);
+        await AtomicFile.WriteAllTextAsync(Path.Combine(paths.DataDirectory, "backups", $"workspaces-{DateTime.Now:yyyyMMdd-HHmmss-fff}.json"), json);
+        Catalog = changed;
+        try
+        {
+            await SaveAsync();
+        }
+        catch
+        {
+            Catalog = before;
+            throw;
+        }
+
+        log?.Info("Workspaces", $"Imported a workspace file: {result.Added.Count} added, {result.Replaced.Count} replaced, {result.AlreadyHere.Count} already here");
+        return result;
+    }
+
     /// <summary>Replaces every workspace and custom field with the built-in ones and saves.</summary>
     public async Task ResetToDefaultsAsync(CancellationToken cancellationToken = default)
     {

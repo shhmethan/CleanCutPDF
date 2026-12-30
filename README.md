@@ -4,7 +4,7 @@
 
 Scan a stack of documents with a `SPLIT HERE` sheet between each one, and CleanCutPDF separates the scan into documents, names each file from what you type, and keeps a history of everything you export.
 
-> **CleanCutPDF 2 is a preview release.** It is a complete rebuild of the original app (now C# and Avalonia instead of Python), made to stay fast and responsive with large batches. CleanCutPDF 1.x offers the upgrade from inside the app.
+> **CleanCutPDF 2** is a complete rebuild of the original app (now C# and Avalonia instead of Python), made to stay fast and responsive with large batches. CleanCutPDF 1.x offers the upgrade from inside the app.
 
 ---
 
@@ -18,13 +18,13 @@ Scan a stack of documents with a `SPLIT HERE` sheet between each one, and CleanC
 - **Inbox** for all your open PDFs, with folders, multi-select, and drag-and-drop
 - **Quick Split** for batches with one document per client
 - **Rename Only** for PDFs that are already separate documents
-- Optional automatic blank-page removal
+- Optional automatic blank-page removal, including the empty backs of colored separator sheets
 - Optional notice when no split markers are detected
 
 ### 🏷️ Flexible Naming and Metadata
 
 - Build filenames from the client name and your own fields
-- A filename format for each workspace, with a live preview
+- A filename format for each workspace, and the finished file name shown while you type
 - Values carry down from one Part to the next until you change them
 - Use the **Aa** button beside Client Name to convert pasted names to title case
 - Client-name suggestions from your export history
@@ -40,6 +40,7 @@ Scan a stack of documents with a `SPLIT HERE` sheet between each one, and CleanC
 - An `Other` option in dropdowns with a free-text box
 - Create, rename, and manage workspaces (Accounting and Legal are included)
 - Set each workspace's client label, field order, notes, and filename format
+- Share workspaces: export them to a file and import them on another computer
 
 ### 🎨 Workspace Layout Designer
 
@@ -51,7 +52,7 @@ Scan a stack of documents with a `SPLIT HERE` sheet between each one, and CleanC
 ### 📂 Folder Shortcuts and Exporting
 
 - Set a default export folder and open it from the app
-- Folder shortcuts for places you use often
+- Folder shortcuts for places you use often, at the top right of every page that works with PDFs
 - Optionally create a client folder during export
 - Files are never overwritten: a unique name is used instead
 - An export that fails or is cancelled keeps no files, so nothing is left half done
@@ -80,7 +81,7 @@ Scan a stack of documents with a `SPLIT HERE` sheet between each one, and CleanC
 ### 🟦 Windows (64-bit)
 
 1. Go to the [Releases](https://github.com/shhmethan/CleanCutPDF/releases) page.
-2. Download the latest installer, such as `CleanCutPDF-2.0.0-alpha.8-Setup.exe`.
+2. Download the latest installer, such as `CleanCutPDF-2.0.0-Setup.exe`.
 3. Run it. No administrator rights are needed.
 4. Open CleanCutPDF and enter your license key on first launch.
 
@@ -122,12 +123,13 @@ For a batch where every client has one document, use **Quick Split** instead. Th
 ## 📁 In This Repository
 
 - [`CleanCutPDF.Avalonia/`](CleanCutPDF.Avalonia) is CleanCutPDF 2. Its [README](CleanCutPDF.Avalonia/README.md) covers building, testing, and releasing.
+- [`CleanCutPDF.Avalonia/server/`](CleanCutPDF.Avalonia/server) is the optional server for license requests and feedback.
 - `FullApp/` is CleanCutPDF 1.x, the original Python app, kept for reference.
 
 ---
 
 ## 📌 Latest Version
 
-**v2.0.0-alpha.8** (preview)
+**v2.0.0**
 
 See the [Releases](https://github.com/shhmethan/CleanCutPDF/releases) page for the latest installer and full release notes. The last 1.x version is 1.10.3.

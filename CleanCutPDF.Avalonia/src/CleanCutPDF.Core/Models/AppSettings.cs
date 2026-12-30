@@ -29,7 +29,7 @@ public sealed class AppSettings
     public AppThemeMode Theme { get; set; } = AppThemeMode.Light;
     public AppAccent Accent { get; set; } = AppAccent.Blue;
 
-    /// <summary>Font family name; empty means the built-in default (Inter).</summary>
+    /// <summary>Font family name; empty means the built-in default (Caladea, with Comic Neue headings).</summary>
     public string FontFamily { get; set; } = string.Empty;
 
     public int FontSize { get; set; } = DefaultFontSize;
@@ -59,6 +59,9 @@ public sealed class AppSettings
     /// The export history itself is not changed; exporting the name again brings it back.
     /// </summary>
     public Dictionary<string, DateTime> HiddenClientNames { get; set; } = [];
+
+    /// <summary>The name typed on the Feedback page, filled in again next time.</summary>
+    public string FeedbackName { get; set; } = "";
 
     /// <summary>The page list on the left shows icons only.</summary>
     public bool SidebarCollapsed { get; set; }

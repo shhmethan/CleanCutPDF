@@ -6,7 +6,7 @@ namespace CleanCutPDF.Core.Naming;
 public static partial class DateFieldFormat
 {
     public const string InvalidMessage =
-        "Date must be a valid date such as 082026, 08-20-2026, 8-20-2026, or 2026.08.20";
+        "Date must be a valid date such as 082026, 08-20-2026, 8-20-2026, 2026-08-20, or 2026.08.20";
 
     /// <summary>
     /// Accepts MMDDYY, MDDYY, MMDDYYYY, M-D-YYYY, M/D/YYYY, YYYY.M.D, YYYY-M-D and YYYY/M/D.
@@ -44,6 +44,7 @@ public static partial class DateFieldFormat
     public static string Format(DateOnly date, string? format) => format switch
     {
         "MM-DD-YYYY" => $"{date.Month:00}-{date.Day:00}-{date.Year}",
+        "YYYY-MM-DD" => $"{date.Year:0000}-{date.Month:00}-{date.Day:00}",
         "YYYY.MM.DD" => $"{date.Year}.{date.Month:00}.{date.Day:00}",
         "MMDDYY" => $"{date.Month:00}{date.Day:00}{date.Year % 100:00}",
         _ => $"{date.Month}-{date.Day:00}-{date.Year}"

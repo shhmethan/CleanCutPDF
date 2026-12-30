@@ -6,7 +6,10 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <Version>2.0.0</Version>
-    <InformationalVersion>2.0.0-alpha.8</InformationalVersion>
+    <InformationalVersion>2.0.0</InformationalVersion>
+    <!-- Address of the CleanCutPDF server (server/README.md), for example https://cleancut.example.com/
+         Blank = not hosted yet: Request a License and the Feedback page stay hidden. -->
+    <CleanCutServerUrl>https://ethans-laptop.tail0e6ade.ts.net/</CleanCutServerUrl>
     <Company>Ethan Brothers</Company>
     <Product>CleanCutPDF</Product>
   </PropertyGroup>

@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CleanCutPDF.App.ViewModels"
+             xmlns:fb="using:CleanCutPDF.Core.Feedback"
+             x:Class="CleanCutPDF.App.Views.FeedbackView"
+             x:DataType="vm:FeedbackViewModel">
+  <ScrollViewer>
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="820" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+      <StackPanel Margin="24" Spacing="14">
+        <TextBlock Text="Feedback" Classes="page-title" />
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock TextWrapping="Wrap"
+                       Text="Found a problem, or have an idea? Send it from here. Screenshots and example files help a lot." />
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="Your name (optional)" />
+              <TextBox Text="{Binding Name}" MaxLength="100" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Your name" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="What is it about?" />
+              <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" HorizontalAlignment="Stretch"
+                        IsEnabled="{Binding IsIdle}" AutomationProperties.Name="What is it about?" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="Message" />
+              <TextBox Text="{Binding Message}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="180" MaxLength="10000"
+                       IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Message"
+                       PlaceholderText="What happened, and what did you expect instead?" />
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button Content="Paste Screenshot" Command="{Binding PasteScreenshotCommand}"
+                        ToolTip.Tip="Adds the picture on the clipboard (Windows+Shift+S takes one)" />
+                <Button Content="Attach Files…" Command="{Binding AddFilesCommand}" ToolTip.Tip="You can also drop files on this page" />
+              </WrapPanel>
+              <ItemsControl ItemsSource="{Binding Files}" IsVisible="{Binding HasFiles}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="fb:FeedbackFile">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <Button Grid.Column="1" Content="Remove" CommandParameter="{Binding}"
+                              Command="{Binding $parent[UserControl].((vm:FeedbackViewModel)DataContext).RemoveFileCommand}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="{DynamicResource AppFontSizeSmall}"
+                         Text="Attachments leave this computer. Use examples without client information, or cover it up first." />
+            </StackPanel>
+
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ProgressBar IsIndeterminate="True" Height="3" MinWidth="0" IsVisible="{Binding IsBusy}" />
+            <Button Content="Send Feedback" Classes="accent" Command="{Binding SendCommand}" HorizontalAlignment="Left" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding HasWaiting}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Waiting to be sent" Classes="section-title" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="These are sent by themselves while CleanCutPDF is open, as soon as the server is online." />
+            <ItemsControl ItemsSource="{Binding Waiting}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="fb:WaitingFeedback">
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,4">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Message}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Problem}" Classes="error" TextWrapping="Wrap"
+                                 IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Edit" CommandParameter="{Binding}"
+                            Command="{Binding $parent[UserControl].((vm:FeedbackViewModel)DataContext).EditWaitingCommand}" />
+                    <Button Grid.Column="2" Content="Delete…" CommandParameter="{Binding}"
+                            Command="{Binding $parent[UserControl].((vm:FeedbackViewModel)DataContext).DeleteWaitingCommand}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="Try Now" Command="{Binding SendWaitingCommand}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

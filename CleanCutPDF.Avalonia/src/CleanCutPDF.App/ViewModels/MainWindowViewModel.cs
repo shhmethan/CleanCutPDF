@@ -42,6 +42,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private bool _shortcutRunning;
     private readonly HelpViewModel _help;
     private readonly LegacyDataLocator _legacyData;
+    private readonly FeedbackViewModel _feedback;
+    private readonly WorkspacesViewModel _workspacesPage;
 
     /// <summary>Asks the window to put the keyboard focus in a named control (or its first input).</summary>
     public event EventHandler<string>? FocusRequested;
@@ -156,6 +158,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ISettingsService settings,
         ThemeService themeService,
         LicenseViewModel license,
+        LicenseRequestViewModel licenseRequest,
+        FeedbackViewModel feedback,
         UpdatesViewModel updates,
         CrashLog crashLog,
         AppLog log,
@@ -168,6 +172,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         LegacyDataLocator legacyData)
     {
         _help = help;
+        _workspacesPage = workspacesPage;
         _legacyData = legacyData;
         _keybinds = keybinds;
         _lifetime = lifetime;
@@ -189,6 +194,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _crashLog = crashLog;
         Activity = activity;
         License = license;
+        LicenseRequest = licenseRequest;
+        _feedback = feedback;
         Updates = updates;
         License.StateChanged += (_, _) => OnPropertyChanged(nameof(Title));
 
@@ -200,6 +207,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new(AppPage.QuickSplit, "Quick Split", "⚡", quickSplit),
             new(AppPage.Logs, "Logs", "📜", logs),
             new(AppPage.Workspaces, "Workspaces", "🧩", workspacesPage),
+            .. feedback.IsAvailable ? [new NavigationItem(AppPage.Feedback, "Feedback", "💬", feedback)] : Array.Empty<NavigationItem>(),
             new(AppPage.Help, "Help", "❓", help),
             new(AppPage.Settings, "Settings", "⚙", settingsPage)
         ];
@@ -213,10 +221,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     public string Title => License.State.AllowsUse && License.LicensedTo is { } company
-        ? $"{AppInfo.ProductName} {AppInfo.Version} (preview) – Licensed to {company}"
-        : $"{AppInfo.ProductName} {AppInfo.Version} (preview)";
+        ? $"{AppInfo.ProductName} {AppInfo.Version} – Licensed to {company}"
+        : $"{AppInfo.ProductName} {AppInfo.Version}";
 
     public LicenseViewModel License { get; }
+
+    public LicenseRequestViewModel LicenseRequest { get; }
 
     public UpdatesViewModel Updates { get; }
 
@@ -272,6 +282,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             // The license is read locally (no network); a due weekly license
             // recheck and the every-launch update check run in the background.
             await License.InitializeAsync();
+            _ = LicenseRequest.InitializeAsync();
+            _ = _feedback.InitializeAsync();
             _ = Updates.InitializeAsync();
 
             var legacy = _settingsPage.LoadLegacyStatusAsync();
@@ -336,6 +348,23 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        // A shared workspace file is imported wherever it is dropped.
+        var workspaceFiles = paths.Where(WorkspacesViewModel.IsWorkspaceFile).ToList();
+        if (workspaceFiles.Count > 0)
+        {
+            _navigation.NavigateTo(AppPage.Workspaces);
+            foreach (var file in workspaceFiles)
+            {
+                await _workspacesPage.ImportFileAsync(file);
+            }
+
+            paths = paths.Except(workspaceFiles).ToList();
+            if (paths.Count == 0)
+            {
+                return;
+            }
+        }
+
         // Dropping onto Rename Only or Quick Split adds the files there instead of the Inbox.
         switch (SelectedNavigationItem?.Page)
         {
@@ -344,6 +373,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 return;
             case AppPage.QuickSplit:
                 await _quickSplit.SplitAsync(paths);
+                return;
+            case AppPage.Feedback:
+                await _feedback.AddAsync(paths);
                 return;
         }
 

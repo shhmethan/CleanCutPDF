@@ -8,6 +8,7 @@ using CleanCutPDF.App.Views;
 using CleanCutPDF.Core;
 using CleanCutPDF.Core.Diagnostics;
 using CleanCutPDF.Core.Export;
+using CleanCutPDF.Core.Feedback;
 using CleanCutPDF.Core.Infrastructure;
 using CleanCutPDF.Core.Licensing;
 using CleanCutPDF.Core.Pdf;
@@ -79,7 +80,8 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static ServiceProvider ConfigureServices()
+    /// <param name="overrides">Lets tests run the real app on a throwaway data folder with stand-in dialogs.</param>
+    internal static ServiceProvider ConfigureServices(Action<IServiceCollection>? overrides = null)
     {
         var services = new ServiceCollection();
 
@@ -117,6 +119,12 @@ public partial class App : Application
         });
         services.AddSingleton<LicenseService>(sp => new LicenseService(
             sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<CrashLog>()));
+        services.AddSingleton(sp => new LicenseRequestClient(
+            new ServerConnection(sp.GetRequiredService<HttpClient>(), RemoteEndpoints.Server), sp.GetRequiredService<AppPaths>()));
+        // Its own client: attachments on a slow connection take longer than any other request.
+        services.AddSingleton(_ => new FeedbackClient(
+            new ServerConnection(new HttpClient(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) }) { Timeout = TimeSpan.FromMinutes(5) }, RemoteEndpoints.Server)));
+        services.AddSingleton<FeedbackOutbox>();
         services.AddSingleton<UpdateService>(sp => new UpdateService(
             sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ISettingsService>(),
             sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<CrashLog>()));
@@ -141,16 +149,19 @@ public partial class App : Application
         services.AddSingleton<RenameOnlyViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<LicenseViewModel>();
+        services.AddSingleton<LicenseRequestViewModel>();
         services.AddSingleton<UpdatesViewModel>();
         services.AddSingleton<QuickSplitViewModel>();
         services.AddSingleton<LogsViewModel>();
         services.AddSingleton<WorkspacesViewModel>();
         services.AddSingleton<FolderShortcutsViewModel>();
         services.AddSingleton<KeybindsViewModel>();
+        services.AddSingleton<FeedbackViewModel>();
         services.AddSingleton<HelpViewModel>();
         services.AddSingleton<TutorialViewModel>();
         services.AddSingleton<LegacyImportViewModel>();
 
+        overrides?.Invoke(services);
         return services.BuildServiceProvider();
     }
 

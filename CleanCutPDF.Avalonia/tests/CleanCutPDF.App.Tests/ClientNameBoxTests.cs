@@ -71,6 +71,8 @@ public sealed partial class ClientNameBoxTests : IDisposable
     [InlineData("down down click:0", "Smith")]
     [InlineData("type:i click:1", "Smith John")]
     [InlineData("down down enter type:x", "Smith Johnx")]
+    [InlineData("click:1 type:x", "Smith Johnx")]
+    [InlineData("click:1 back", "Smith Joh")]
     [InlineData("down down enter back", "Smith Joh")]
     [InlineData("escape", "sm")]
     [InlineData("type:ith", "smith")]
@@ -154,12 +156,9 @@ public sealed partial class ClientNameBoxTests : IDisposable
         });
     }
 
-    /// <summary>Same settings as the box on Split &amp; Rename and Rename Only.</summary>
-    private static AutoCompleteBox ClientBox() => new()
+    /// <summary>The box used on Split &amp; Rename and Rename Only.</summary>
+    private static AutoCompleteBox ClientBox() => new Controls.ClientNameBox
     {
-        FilterMode = AutoCompleteFilterMode.None,
-        MinimumPrefixLength = 1,
-        MinimumPopulateDelay = TimeSpan.Zero,
         [!AutoCompleteBox.TextProperty] = new Binding(nameof(Form.ClientName)) { Mode = BindingMode.TwoWay },
         [!AutoCompleteBox.AsyncPopulatorProperty] = new Binding(nameof(Form.ClientPopulator))
     };

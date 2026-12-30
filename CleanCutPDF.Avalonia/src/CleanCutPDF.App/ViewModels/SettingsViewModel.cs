@@ -48,7 +48,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _reset = reset;
         _activity = activity;
         _crashLog = crashLog;
-        FontOptions = [new FontOption("", "Inter (default)"), .. ThemeService.InstalledFontChoices().Select(f => new FontOption(f, f))];
+        FontOptions = [new FontOption("", "Caladea (default)"), .. ThemeService.BundledFonts.Skip(1).Select(f => new FontOption(f, f)),
+            .. ThemeService.InstalledFontChoices().Select(f => new FontOption(f, f))];
         Shortcuts = shortcuts;
         LegacyImport = legacyImport;
         LogsFolder = log.Directory;
@@ -169,7 +170,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public UpdatesViewModel Updates { get; }
 
-    public string VersionText => $"{AppInfo.ProductName} {AppInfo.Version} (preview, modeled on v{AppInfo.ReferenceLegacyVersion})";
+    public string VersionText => $"{AppInfo.ProductName} {AppInfo.Version}";
 
     public string DataFolder { get; }
 

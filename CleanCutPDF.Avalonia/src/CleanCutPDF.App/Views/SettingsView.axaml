@@ -109,7 +109,7 @@
         <StackPanel Spacing="8">
           <TextBlock Text="Folder shortcuts" Classes="section-title" />
           <TextBlock Classes="muted" FontSize="{DynamicResource AppFontSizeSmall}" TextWrapping="Wrap"
-                     Text="Folders you open often (for example Files to be Processed). They appear as buttons at the top of Split &amp; Rename." />
+                     Text="Folders you open often (for example Files to be Processed). They appear as buttons at the top right of Inbox, Split &amp; Rename, Rename Only, and Quick Split." />
           <ItemsControl ItemsSource="{Binding Shortcuts.Shortcuts}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="models:FolderShortcut">

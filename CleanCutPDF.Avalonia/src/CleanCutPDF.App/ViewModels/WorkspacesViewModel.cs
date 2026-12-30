@@ -365,6 +365,140 @@ public sealed partial class WorkspacesViewModel : ObservableObject
         ScheduleSave($"Deleted workspace {name}");
     }
 
+    // ───── Sharing ─────
+
+    /// <summary>Saves workspaces to a file that someone else can import.</summary>
+    [RelayCommand]
+    private async Task ExportWorkspacesAsync()
+    {
+        if (SelectedWorkspaceName is not { } current)
+        {
+            return;
+        }
+
+        IReadOnlyList<string> names = [current];
+        if (Catalog.Workspaces.Count > 1)
+        {
+            var (one, all) = ($"Only “{current}”", $"All {Catalog.Workspaces.Count} workspaces");
+            var chosen = await _dialogs.ChooseAsync("Export Workspaces",
+                "Which workspaces should go into the file? It holds their fields, filename format, notes, and layout. " +
+                "It holds no clients, PDFs, or license.", [one, all], one, "Next");
+            if (chosen is null)
+            {
+                return;
+            }
+
+            names = chosen == all ? Catalog.WorkspaceNames : names;
+        }
+
+        var suggested = names.Count == 1 ? FilenameBuilder.Sanitize(names[0]) : "CleanCutPDF workspaces";
+        var path = await _dialogs.SaveFileAsync("Export Workspaces", $"{suggested}.{WorkspaceSharing.Extension}",
+            WorkspaceSharing.Extension, "CleanCutPDF workspaces");
+        if (path is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await AtomicFile.WriteAllTextAsync(path, WorkspaceSharing.Export(Catalog, names));
+            _log.Info("Workspaces", $"Exported {names.Count} workspace(s) to a file");
+            await _dialogs.ShowMessageAsync("Export Workspaces",
+                $"Saved {Path.GetFileName(path)}.\n\nSend it to the other person. They open it with Import… on their Workspaces page.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            _log.Error("Workspaces", "The workspace file could not be saved", error);
+            await _dialogs.ShowMessageAsync("Export Workspaces", $"The file could not be saved.\n\n{error.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportWorkspacesAsync()
+    {
+        foreach (var path in await _dialogs.PickFilesAsync("Import Workspaces", "CleanCutPDF workspaces", ["." + WorkspaceSharing.Extension]))
+        {
+            await ImportFileAsync(path);
+        }
+    }
+
+    public static bool IsWorkspaceFile(string path) =>
+        Path.GetExtension(path).Equals("." + WorkspaceSharing.Extension, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Also used when a workspace file is dropped on the window. Asks before anything here would change.</summary>
+    public async Task ImportFileAsync(string path)
+    {
+        const string title = "Import Workspaces";
+        try
+        {
+            if (new FileInfo(path).Length > WorkspaceSharing.MaxFileBytes)
+            {
+                throw new WorkspaceEditException("This file is too large to be a CleanCutPDF workspace file.");
+            }
+
+            var shared = WorkspaceSharing.Read(await File.ReadAllTextAsync(path));
+            var check = WorkspaceSharing.Check(Catalog, shared);
+            if (!await _dialogs.ConfirmAsync(title,
+                    $"{Path.GetFileName(path)} contains:\n\n{Bullets(shared.WorkspaceNames)}\n\nAdd to your workspaces?", "Import"))
+            {
+                return;
+            }
+
+            var sameName = SameNameChoice.KeepBoth;
+            if (check.SameName.Count > 0)
+            {
+                const string both = "Keep both (the imported one gets a number)";
+                const string replace = "Replace mine with the imported one";
+                var chosen = await _dialogs.ChooseAsync(title,
+                    $"You already have a different workspace with this name:\n\n{Bullets(check.SameName)}", [both, replace], both, "Next");
+                if (chosen is null)
+                {
+                    return;
+                }
+
+                sameName = chosen == replace ? SameNameChoice.Replace : SameNameChoice.KeepBoth;
+            }
+
+            var useShared = false;
+            if (check.ChangedFields.Count > 0)
+            {
+                const string mine = "Keep my fields as they are";
+                const string theirs = "Use the settings from the file";
+                var chosen = await _dialogs.ChooseAsync(title,
+                    $"These fields are set up differently in the file (for example the date format or the choices in a list):\n\n{Bullets(check.ChangedFields)}\n\n" +
+                    "A field is shared by all workspaces that use it, so using the settings from the file also changes it in your other workspaces.",
+                    [mine, theirs], mine, "Import");
+                if (chosen is null)
+                {
+                    return;
+                }
+
+                useShared = chosen == theirs;
+            }
+
+            _documents.CaptureEditor(); // What is typed into open PDFs stays.
+            var result = await _store.ImportAsync(shared, sameName, useShared);
+            Reload(result.Added.Concat(result.Replaced).FirstOrDefault() ?? shared.WorkspaceNames[0], SelectedLibraryField?.Key);
+            await _dialogs.ShowMessageAsync(title, string.Join("\n\n", new[]
+            {
+                Section("Added:", result.Added), Section("Replaced:", result.Replaced), Section("Already the same here:", result.AlreadyHere)
+            }.Where(s => s.Length > 0)));
+        }
+        catch (WorkspaceEditException error)
+        {
+            await _dialogs.ShowMessageAsync(title, $"{Path.GetFileName(path)}\n\n{error.Message}");
+        }
+        catch (Exception error)
+        {
+            _crashLog.Write("Importing workspaces failed", error);
+            await _dialogs.ShowMessageAsync(title, $"The workspaces could not be imported. Nothing was changed.\n\n{error.Message}");
+        }
+
+        static string Bullets(IReadOnlyList<string> names) =>
+            string.Join("\n", names.Take(15).Select(n => "• " + n)) + (names.Count > 15 ? $"\n… and {names.Count - 15} more" : "");
+        static string Section(string heading, IReadOnlyList<string> names) => names.Count == 0 ? "" : $"{heading}\n{Bullets(names)}";
+    }
+
     private bool CanChangeWorkspace() =>
         SelectedWorkspaceName is not null && SelectedWorkspaceName != WorkspaceCatalog.AccountingName && !IsPermanent;
 

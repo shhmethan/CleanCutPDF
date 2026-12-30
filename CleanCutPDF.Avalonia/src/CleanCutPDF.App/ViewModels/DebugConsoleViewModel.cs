@@ -152,7 +152,10 @@ public sealed partial class DebugConsoleViewModel : ObservableObject, IDisposabl
     private void OpenLogsFolder()
     {
         Directory.CreateDirectory(LogsFolder);
-        _shell.OpenFolder(LogsFolder, "Logs folder");
+        if (_shell.OpenFolder(LogsFolder, "Logs folder") is { } error)
+        {
+            _log.Warning("Console", error);
+        }
     }
 
     [RelayCommand]

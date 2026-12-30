@@ -94,6 +94,7 @@
             <TextBlock Text="🧩 Workspaces, fields, and layouts" Classes="section-title" />
             <TextBlock Classes="tip" Text="• A workspace is a set of fields plus a filename format. Switch workspace for a PDF at the top of Split &amp; Rename, or for many at once from the Inbox." />
             <TextBlock Classes="tip" Text="• On the Workspaces page: choose which fields a workspace has and their order, build the filename from field tokens (a live preview shows the result), and add reminder notes." />
+            <TextBlock Classes="tip" Text="• To share a workspace, choose Export… on the Workspaces page and send the file. The other person chooses Import… or drops it on the window." />
             <TextBlock Classes="tip" Text="• Design Layout… lets you place fields side by side. Fields you do not move stay as they are." />
             <TextBlock Classes="tip" Text="• The Field Library tab is where fields are created: text, number, currency, date, dropdown, checkbox, and toggle, with defaults, required, autofill, and “show only when” conditions." />
           </StackPanel>

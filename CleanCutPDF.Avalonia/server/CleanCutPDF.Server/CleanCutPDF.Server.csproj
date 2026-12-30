@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- License requests, feedback, and the admin site. Never part of the desktop app or its installer. -->
+    <RootNamespace>CleanCutPDF.Server</RootNamespace>
+    <AssemblyName>CleanCutPDF.Server</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The program looks for its page beside itself. -->
+    <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CleanCutPDF.Server.Tests" />
+  </ItemGroup>
+
+</Project>

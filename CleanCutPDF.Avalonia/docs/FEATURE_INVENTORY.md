@@ -15,7 +15,7 @@ Legend for the "Plan" column:
 
 ---
 
-## Status (2.0.0-alpha.1)
+## Status (2.0.0)
 
 Done and tested: **Phase 1** (shell, background PDF engine, preview, settings, themes,
 licensing, updates), **diagnostic logging**, **Phase 2** (Split & Rename core: detection,

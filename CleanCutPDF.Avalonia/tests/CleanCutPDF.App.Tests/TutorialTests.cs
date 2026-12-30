@@ -43,9 +43,9 @@ public sealed class TutorialTests : IDisposable
         Assert.Equal("Done", tour.NextText);
         Assert.Equal(0, closed);
 
-        // Each step showed its own page; every page of the app is covered.
+        // Each step showed its own page; every page is covered (Feedback is only there with a server).
         Assert.Equal(tour.Steps.Select(s => s.Page), _visited);
-        Assert.Equal(Enum.GetValues<AppPage>().Where(p => p != AppPage.Settings).Order(), _visited.Distinct().Order());
+        Assert.Equal(Enum.GetValues<AppPage>().Where(p => p is not (AppPage.Settings or AppPage.Feedback)).Order(), _visited.Distinct().Order());
 
         tour.NextCommand.Execute(null); // Done
         Assert.Equal(1, closed);
