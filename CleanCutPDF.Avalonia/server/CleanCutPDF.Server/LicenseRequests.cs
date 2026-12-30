@@ -13,10 +13,10 @@ public sealed record ApproveRequest(string? Expires, bool NeverExpires, string? 
 /// <summary>What the requester may see.</summary>
 public sealed record PublicRequestStatus(string Id, RequestStatus Status, string Message, DateOnly? Expires, string? SealedKey);
 
-/// <summary>The only place a license key ever appears. It cannot be looked up again.</summary>
+/// <summary>A new key. Later the admin page asks the <see cref="KeyVault"/> for it.</summary>
 public sealed record IssuedKey(string Key, string KeyHash);
 
-public sealed class LicenseRequests(StateStore store, ILicenseList list, AuditLog audit, ServerOptions options, TimeProvider clock,
+public sealed class LicenseRequests(StateStore store, ILicenseList list, KeyVault vault, AuditLog audit, ServerOptions options, TimeProvider clock,
     ILogger<LicenseRequests> logger)
 {
     // No 0/O, 1/I/L: a key may be read out or typed from paper.
@@ -119,7 +119,7 @@ public sealed class LicenseRequests(StateStore store, ILicenseList list, AuditLo
                     $"{request.Email} already has an active license ({other.Id}). Approve anyway to give them a second one.");
             }
 
-            var issued = await IssueAsync(request, licensedTo, expires, replaces: null);
+            var issued = await IssueAsync(request, licensedTo, expires, replaces: null, moveApps: false);
             await store.ChangeAsync(s => Find(s, id).MessageToRequester = message);
             audit.Write("license.approved", id, $"key {issued.KeyHash[..12]}…, expires {expires?.ToString("yyyy-MM-dd") ?? "never"}", address);
             return issued;
@@ -130,25 +130,69 @@ public sealed class LicenseRequests(StateStore store, ILicenseList list, AuditLo
         }
     }
 
-    /// <summary>A new key for an approved request, for when the first one was lost. The old key stops working in the same update.</summary>
-    public async Task<IssuedKey> ReissueAsync(string id, string? address)
+    /// <summary>A new key for any license, also one that was added by hand. The old key stops working in the same update.</summary>
+    /// <param name="moveApps">Apps that already use the license switch to the new key by themselves.</param>
+    public async Task<IssuedKey> ReplaceAsync(string? keyHash, bool moveApps, string? address)
     {
+        var hash = Input.Sha256Hex(keyHash, "The license hash");
         await _gate.WaitAsync();
         try
         {
-            var request = Find(store.Read(), id);
-            if (request.Status != RequestStatus.Approved || request.KeyHash is null)
-            {
-                throw new ApiException(409, "not_approved", "Only an approved license can get a replacement key.");
-            }
-
-            var issued = await IssueAsync(request, request.LicensedTo ?? request.Company, request.Expires, request.KeyHash);
-            audit.Write("license.reissued", id, $"key {request.KeyHash[..12]}… replaced by {issued.KeyHash[..12]}…", address);
+            RequireFinished(hash);
+            var request = store.Read().Requests.Find(r => r.KeyHash == hash && r.Status == RequestStatus.Approved);
+            var issued = request is null
+                ? await ReplaceUnrequestedAsync(hash, moveApps)
+                : await IssueAsync(request, request.LicensedTo ?? request.Company, request.Expires, hash, moveApps);
+            audit.Write("license.replaced", request?.Id,
+                $"key {hash[..12]}… replaced by {issued.KeyHash[..12]}…, apps {(moveApps ? "switch by themselves" : "need the new key entered")}", address);
             return issued;
         }
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>There is no request to note the change on, but the key is saved before it is published, so it cannot get lost.</summary>
+    private async Task<IssuedKey> ReplaceUnrequestedAsync(string hash, bool moveApps)
+    {
+        var entry = (await ReadListAsync()).FirstOrDefault(l => l.KeyHash == hash) ?? throw ApiException.NotFound();
+        var key = NewKey();
+        var newHash = Input.Hash(key);
+        await vault.SaveAsync(key);
+        try
+        {
+            await PublishAsync(entry with { KeyHash = newHash }, hash, moveApps);
+        }
+        catch (ApiException error)
+        {
+            bool published;
+            try
+            {
+                published = (await ReadListAsync()).Any(l => l.KeyHash == newHash);
+            }
+            catch (ApiException)
+            {
+                throw new ApiException(502, "unfinished",
+                    "The license list could not be reached, so it is not known whether the key was replaced. Refresh the Licenses page once the connection works: it shows the current key.");
+            }
+
+            if (!published)
+            {
+                await vault.RemoveAsync(newHash);
+                throw new ApiException(502, "not_published", $"Nothing was changed. {error.Message}");
+            }
+        }
+
+        await vault.RemoveAsync(hash);
+        return new IssuedKey(key, newHash);
+    }
+
+    private void RequireFinished(string hash)
+    {
+        if (store.Read().Requests.Any(r => r.Issue is { } issue && (issue.KeyHash == hash || issue.Replaces == hash)))
+        {
+            throw new ApiException(409, "unfinished", "This license has an unfinished change. Choose Finish on its request first.");
         }
     }
 
@@ -186,10 +230,7 @@ public sealed class LicenseRequests(StateStore store, ILicenseList list, AuditLo
         await _gate.WaitAsync();
         try
         {
-            if (store.Read().Requests.Any(r => r.Issue is { } issue && (issue.KeyHash == hash || issue.Replaces == hash)))
-            {
-                throw new ApiException(409, "unfinished", "This license has an unfinished change. Choose Finish on its request first.");
-            }
+            RequireFinished(hash);
 
             var known = (await ReadListAsync()).Any(l => l.KeyHash == hash);
             var request = store.Read().Requests.Find(r => r.KeyHash == hash);
@@ -198,7 +239,8 @@ public sealed class LicenseRequests(StateStore store, ILicenseList list, AuditLo
                 throw ApiException.NotFound();
             }
 
-            await PublishAsync(null, hash);
+            await PublishAsync(null, hash, moveApps: false);
+            await vault.RemoveAsync(hash);
             await store.ChangeAsync(state =>
             {
                 foreach (var match in state.Requests.Where(r => r.KeyHash == hash))
@@ -215,6 +257,72 @@ public sealed class LicenseRequests(StateStore store, ILicenseList list, AuditLo
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>Changes the name an app shows as "Licensed to", also for licenses that were added by hand.</summary>
+    public async Task RenameAsync(string? keyHash, string? name, string? address)
+    {
+        var hash = Input.Sha256Hex(keyHash, "The license hash");
+        var licensedTo = Input.Line(name, "Licensed to", 100);
+        await _gate.WaitAsync();
+        try
+        {
+            RequireFinished(hash);
+
+            await RequireListedAsync(hash);
+            await PublishAsync(token => list.RenameAsync(hash, licensedTo, token));
+            var request = await store.ChangeAsync(state =>
+            {
+                var match = state.Requests.Find(r => r.KeyHash == hash);
+                match?.LicensedTo = licensedTo;
+                return match;
+            });
+            audit.Write("license.renamed", request?.Id, $"key {hash[..12]}…, now “{licensedTo}”", address);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<string> ShowKeyAsync(string? keyHash, string? address)
+    {
+        var hash = Input.Sha256Hex(keyHash, "The license hash");
+        var key = await vault.OpenAsync(hash)
+            ?? throw new ApiException(404, "key_not_saved", "This key is not saved on the server. If you have it, add it with Add Key.");
+        audit.Write("license.key_shown", store.Read().Requests.Find(r => r.KeyHash == hash)?.Id, $"key {hash[..12]}…", address);
+        return key;
+    }
+
+    /// <summary>Saves a key from before keys were kept. Only the real key of that license is accepted.</summary>
+    public async Task AddKeyAsync(string? keyHash, string? key, string? address)
+    {
+        var hash = Input.Sha256Hex(keyHash, "The license hash");
+        var text = Input.Line(key, "License key", 200);
+        if (!Input.SameHash(Input.Hash(text), hash))
+        {
+            throw ApiException.Invalid("That is not the key of this license.");
+        }
+
+        await _gate.WaitAsync();
+        try
+        {
+            await RequireListedAsync(hash);
+            await vault.SaveAsync(text);
+            audit.Write("license.key_saved", store.Read().Requests.Find(r => r.KeyHash == hash)?.Id, $"key {hash[..12]}…", address);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task RequireListedAsync(string hash)
+    {
+        if ((await ReadListAsync()).All(l => l.KeyHash != hash))
+        {
+            throw ApiException.NotFound();
         }
     }
 
@@ -264,7 +372,7 @@ public sealed class LicenseRequests(StateStore store, ILicenseList list, AuditLo
 
     // ───── Issuing ─────
 
-    private async Task<IssuedKey> IssueAsync(LicenseRequest request, string licensedTo, DateOnly? expires, string? replaces)
+    private async Task<IssuedKey> IssueAsync(LicenseRequest request, string licensedTo, DateOnly? expires, string? replaces, bool moveApps)
     {
         if (request.Issue is not null)
         {
@@ -275,10 +383,11 @@ public sealed class LicenseRequests(StateStore store, ILicenseList list, AuditLo
         var issue = new PendingIssue(Input.Hash(key), Seal(key, request.PublicKey), expires, licensedTo, replaces, clock.GetUtcNow());
 
         // Written down first: whatever happens next, the server knows which key may have been published.
+        await vault.SaveAsync(key);
         await store.ChangeAsync(state => Find(state, request.Id).Issue = issue);
         try
         {
-            await PublishAsync(new LicenseEntry(issue.KeyHash, licensedTo, expires?.ToString("yyyy-MM-dd")), replaces);
+            await PublishAsync(new LicenseEntry(issue.KeyHash, licensedTo, expires?.ToString("yyyy-MM-dd")), replaces, moveApps);
         }
         catch (ApiException error)
         {
@@ -312,9 +421,17 @@ public sealed class LicenseRequests(StateStore store, ILicenseList list, AuditLo
         return published;
     }
 
-    private Task CompleteAsync(string id, PendingIssue issue, bool published) => store.ChangeAsync(state =>
+    private async Task CompleteAsync(string id, PendingIssue issue, bool published)
     {
-        var request = Find(state, id);
+        await store.ChangeAsync(state => Complete(Find(state, id), issue, published));
+        if ((published ? issue.Replaces : issue.KeyHash) is { } dead)
+        {
+            await vault.RemoveAsync(dead);
+        }
+    }
+
+    private bool Complete(LicenseRequest request, PendingIssue issue, bool published)
+    {
         request.Issue = null;
         if (published)
         {
@@ -328,14 +445,17 @@ public sealed class LicenseRequests(StateStore store, ILicenseList list, AuditLo
         }
 
         return true;
-    });
+    }
 
-    private async Task PublishAsync(LicenseEntry? add, string? removeHash)
+    private Task PublishAsync(LicenseEntry? add, string? removeHash, bool moveApps) =>
+        PublishAsync(token => list.UpdateAsync(add, removeHash, moveApps, token));
+
+    private async Task PublishAsync(Func<CancellationToken, Task> update)
     {
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            await list.UpdateAsync(add, removeHash, timeout.Token);
+            await update(timeout.Token);
         }
         catch (Exception error) when (IsListFailure(error))
         {

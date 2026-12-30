@@ -15,7 +15,7 @@ Legend for the "Plan" column:
 
 ---
 
-## Status (2.0.0)
+## Status (2.0.1)
 
 Done and tested: **Phase 1** (shell, background PDF engine, preview, settings, themes,
 licensing, updates), **diagnostic logging**, **Phase 2** (Split & Rename core: detection,
@@ -216,7 +216,7 @@ Pillow (image analysis/resizing), reportlab (optional log → PDF export).
 | Help tab | Usage, Quick Split, printing tips | **Done** – Help page, plus Rename Only, workspaces, live shortcut list, troubleshooting |
 | About / release notes | Version + changelog from remote `version.json` | **Done** – cached manifest, refreshed in background each launch |
 | Update check | On startup (blocking 10 s timeout on UI thread) + manual; launches updater | **Done** – background check every launch + Check Now; banner instead of modal; **Install Update** downloads the installer, verifies SHA-256 (required), installs silently and reopens, with no separate updater program |
-| License | SHA-256 hash compared with remote list; cached locally; network fetch on every launch, unverified SSL | **Done** – local check at startup, weekly online recheck, 30-day offline grace, TLS verified, expiry enforced, hash-only storage |
+| License | SHA-256 hash compared with remote list; cached locally; network fetch on every launch, unverified SSL | **Done** – local check at startup, online check at every start and hourly, 30-day offline grace, TLS verified, expiry enforced, hash-only storage |
 | Export folder prompt on startup | If unset | Port (Phase 2) |
 
 ---

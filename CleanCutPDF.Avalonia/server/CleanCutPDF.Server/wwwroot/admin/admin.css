@@ -56,6 +56,8 @@ dd { margin: 0; overflow-wrap: anywhere; }
 a { color: var(--accent); overflow-wrap: anywhere; }
 code { font: .9rem Consolas, monospace; overflow-wrap: anywhere; }
 .key { display: block; font-size: 1.15rem; padding: .8rem; border-radius: 10px; background: var(--soft); user-select: all; }
+.keybox { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.keybox button { padding: .15rem .7rem; }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }

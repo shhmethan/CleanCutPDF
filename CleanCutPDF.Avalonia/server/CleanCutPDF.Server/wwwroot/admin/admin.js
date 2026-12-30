@@ -142,23 +142,24 @@ function showItems(items, describe, detail) {
 // ───── Requests ─────
 
 function showRequests(items) {
-  showItems(items, r => [el('strong', {}, r.company), `${r.name} · ${date(r.createdUtc)} `, badge(r.status)], requestDetail);
+  showItems(items, r => [el('strong', {}, r.licensedTo ?? r.company), `${r.name} · ${date(r.createdUtc)} `, badge(r.status)], requestDetail);
 }
 
 function requestDetail(r) {
   const buttons = [];
   if (r.unfinished) buttons.push(action('Finish', async () => { await api(`requests/${r.id}/finish`, {}); await load(); }, 'primary'));
   else if (r.status === 'Pending') buttons.push(action('Approve…', () => approve(r), 'primary'), action('Reject…', () => reject(r), 'danger'));
-  else if (r.status === 'Approved') buttons.push(action('Replace Key…', () => reissue(r)), action('Revoke…', () => revoke(r.keyHash, r.licensedTo), 'danger'));
+  else if (r.status === 'Approved') buttons.push(action('Rename…', () => rename(r.keyHash, r.licensedTo)), action('Replace Key…', () => replaceKey(r.keyHash, r.licensedTo)), action('Revoke…', () => revoke(r.keyHash, r.licensedTo), 'danger'));
 
   return el('div', { class: 'card' },
-    el('h2', {}, r.company), badge(r.status),
+    el('h2', {}, r.licensedTo ?? r.company), badge(r.status),
     r.unfinished ? el('p', { class: 'warning' }, 'An approval was cut off. Finish checks the license list to see whether the key was added.') : null,
     r.sameEmail.length ? el('p', { class: 'warning' }, 'Other requests from this email: ' + r.sameEmail.map(o => `${o.id} (${o.status})`).join(', ')) : null,
     el('dl', {},
       ...row('Request', r.id), ...row('Name', r.name), ...row('Email', r.email), ...row('Received', date(r.createdUtc)),
-      ...row('App version', r.appVersion), ...row('Decided', date(r.decidedUtc)), ...row('Licensed to', r.licensedTo),
+      ...row('App version', r.appVersion), ...row('Decided', date(r.decidedUtc)), ...(r.licensedTo && r.licensedTo !== r.company ? row('Asked for as', r.company) : []),
       ...(r.keyHash ? row('Expires', r.expires ?? 'Never') : []),
+      ...(r.status === 'Approved' ? row('License key', keyBox(r.keyHash, r.keySaved)) : []),
       ...row('Key hash', r.keyHash ? el('code', {}, r.keyHash) : null),
       ...(r.status === 'Approved' ? row('Delivered', r.deliveredUtc ? date(r.deliveredUtc) : 'Not picked up by the app yet') : []),
       ...row('Message sent', r.messageToRequester)),
@@ -210,15 +211,56 @@ async function reject(r) {
   await load();
 }
 
-async function reissue(r) {
-  await ask('Replace this key?', 'Replace Key', [el('p', {}, 'A new key is generated and the old one stops working. Use this when a key was lost.')],
-    async () => { const issued = await api(`requests/${r.id}/reissue`, {}); return () => showKey(issued); });
+async function replaceKey(keyHash, company) {
+  const moveApps = el('input', { type: 'checkbox', checked: true });
+  await ask('Replace this key?', 'Replace Key', [
+    el('p', {}, `“${company ?? 'Unknown'}” gets a new key, and the old one can no longer be entered anywhere. The name and end date stay the same.`),
+    el('label', { class: 'check' }, moveApps, 'Apps that already use this license switch to the new key by themselves'),
+    el('p', { class: 'muted' }, 'They switch at their next start, or within an hour while open (CleanCutPDF 2.0.1 or newer). Older versions lock until they are updated or the new key is entered. Untick this if someone who should not have the license is using it: then every computer needs the new key.')
+  ], async () => { const issued = await api('licenses/replace', { keyHash, moveApps: moveApps.checked }); return () => showKey(issued); });
   await load();
+}
+
+async function rename(keyHash, company) {
+  const name = el('input', { id: 'to', value: company ?? '', maxLength: 100, required: true });
+  await ask('Change the name?', 'Save Name', [
+    el('p', { class: 'muted' }, 'The key keeps working. This name is public in the license list, and the app shows it at its next start, or within an hour while open.'),
+    el('label', { htmlFor: 'to' }, 'Licensed to'), name
+  ], async () => { await api('licenses/rename', { keyHash, name: name.value }); return () => {}; });
+  await load();
+}
+
+async function addKey(keyHash) {
+  const key = el('input', { id: 'key', maxLength: 200, required: true, autocomplete: 'off', spellcheck: false });
+  await ask('Add the key?', 'Save Key', [
+    el('p', { class: 'muted' }, 'The server only has the hash of this older license. Enter its key once and it is saved, encrypted, so you can show and copy it here. It has to be the key of exactly this license.'),
+    el('label', { htmlFor: 'key' }, 'License key'), key
+  ], async () => { await api('licenses/add-key', { keyHash, key: key.value }); return () => {}; });
+  await load();
+}
+
+/** The key stays on the server until Show or Copy is pressed. */
+function keyBox(keyHash, saved) {
+  if (!saved) return action('Add Key…', () => addKey(keyHash));
+  const text = el('code', {}, '••••••••');
+  const fetchKey = async () => (await api('licenses/show-key', { keyHash })).key;
+  let shown = false;
+  const show = action('Show', async () => {
+    text.textContent = shown ? '••••••••' : await fetchKey();
+    shown = !shown;
+    show.textContent = shown ? 'Hide' : 'Show';
+  });
+  const copy = action('Copy', async () => {
+    await navigator.clipboard.writeText(shown ? text.textContent : await fetchKey());
+    copy.textContent = 'Copied';
+    setTimeout(() => { copy.textContent = 'Copy'; }, 2000);
+  });
+  return el('div', { class: 'keybox' }, text, show, copy);
 }
 
 async function revoke(keyHash, company) {
   await ask('Revoke this license?', 'Revoke', [
-    el('p', {}, `The license for “${company ?? 'unknown'}” is removed from the list. CleanCutPDF locks on those computers at their next online check (within a week).`)
+    el('p', {}, `The license for “${company ?? 'unknown'}” is removed from the list. CleanCutPDF locks on those computers at their next start, or within an hour while open.`)
   ], async () => { await api('licenses/revoke', { keyHash }); return () => {}; });
   await load();
 }
@@ -263,13 +305,13 @@ function showKey(issued) {
       try { await navigator.clipboard.writeText(key); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select the key and press Ctrl+C'; }
     });
     $('dialog-form').onsubmit = null;
-    $('dialog').oncancel = event => event.preventDefault(); // Escape must not throw the key away.
+    $('dialog').oncancel = null;
     $('dialog-form').replaceChildren(el('h2', {}, 'License key'),
-      el('p', {}, 'This is the only time the key is shown. The app that asked for it picks it up by itself, so you only need to copy it if you want to send it yourself.'),
+      el('p', {}, 'The app that asked for it picks the key up by itself, so you only need to copy it if you want to send it yourself. You can show it again on the Licenses page.'),
       el('code', { class: 'key' }, key),
       el('p', { class: 'muted' }, 'It can take about five minutes until GitHub hands out the new list and the key works.'),
       el('div', { class: 'actions' }, copy, el('button', {}, 'Done')));
-    $('dialog').onclose = () => { key = null; $('dialog-form').replaceChildren(); $('dialog').oncancel = null; resolve(); };
+    $('dialog').onclose = () => { key = null; $('dialog-form').replaceChildren(); resolve(); };
     $('dialog').showModal();
   });
 }
@@ -316,8 +358,9 @@ function table(headings, rows) {
 const found = (...values) => values.join(' ').toLowerCase().includes($('search').value.trim().toLowerCase());
 
 function showLicenses(items) {
-  table(['Licensed to', 'Expires', 'Hash', 'Request', ''], items.filter(l => found(l.company, l.expires, l.keyHash, l.requestId)).map(l =>
-    [l.company, l.expires ?? 'Never', el('code', {}, l.keyHash), l.requestId, action('Revoke…', () => revoke(l.keyHash, l.company), 'danger')]));
+  table(['Licensed to', 'Expires', 'Key', 'Request', 'Hash', ''], items.filter(l => found(l.company, l.expires, l.keyHash, l.requestId)).map(l =>
+    [l.company, l.expires ?? 'Never', keyBox(l.keyHash, l.keySaved), l.requestId, el('code', { title: l.keyHash }, l.keyHash.slice(0, 12) + '…'),
+      el('div', { class: 'keybox' }, action('Rename…', () => rename(l.keyHash, l.company)), action('Replace Key…', () => replaceKey(l.keyHash, l.company)), action('Revoke…', () => revoke(l.keyHash, l.company), 'danger'))]));
 }
 
 function showAudit(items) {

@@ -279,8 +279,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 await _settings.LoadAsync();
             }
 
-            // The license is read locally (no network); a due weekly license
-            // recheck and the every-launch update check run in the background.
+            // The license is read locally (no network); the online license
+            // check and the every-launch update check run in the background.
             await License.InitializeAsync();
             _ = LicenseRequest.InitializeAsync();
             _ = _feedback.InitializeAsync();

@@ -64,7 +64,7 @@ public sealed partial class LicenseViewModel(
         LicenseStatus.Expired => "Enter a renewed license key, or contact your administrator.",
         LicenseStatus.Revoked => "Enter a new license key, or contact your administrator.",
         LicenseStatus.VerificationOverdue =>
-            $"CleanCutPDF checks your license online once a week and keeps working offline for up to " +
+            $"CleanCutPDF checks your license online and keeps working offline for up to " +
             $"{LicenseService.OfflineGracePeriod.TotalDays:N0} days. Connect to the internet and try again.",
         _ => ""
     };
@@ -75,7 +75,7 @@ public sealed partial class LicenseViewModel(
         ? when.ToLocalTime().ToString("MMMM d, yyyy h:mm tt")
         : "Never";
 
-    /// <summary>Reads the saved license with no network access, then rechecks in the background if a week has passed.</summary>
+    /// <summary>Reads the saved license with no network access, then rechecks in the background, now and every hour.</summary>
     public async Task InitializeAsync()
     {
         try
@@ -90,16 +90,30 @@ public sealed partial class LicenseViewModel(
 
         IsLoaded = true;
         StateChanged?.Invoke(this, EventArgs.Empty);
-        log.Info("License", $"Loaded: {State.Status}, last verified {State.LastVerifiedUtc:yyyy-MM-dd}, " +
-                            $"online check due: {State.OnlineCheckDue}");
+        log.Info("License", $"Loaded: {State.Status}, last verified {State.LastVerifiedUtc:yyyy-MM-dd}");
 
         if (State.Status == LicenseStatus.VerificationOverdue)
         {
             await VerifyAsync(showSuccess: false); // The user is waiting on the lock screen.
         }
-        else if (State.Status != LicenseStatus.Missing && State.OnlineCheckDue)
+        else if (HasLicense)
         {
-            _ = VerifyAsync(showSuccess: false); // Background weekly recheck; the app stays usable.
+            _ = VerifyAsync(showSuccess: false); // In the background; the app stays usable.
+        }
+
+        _ = RecheckAsync();
+    }
+
+    /// <summary>For an app that stays open for days: a new name, end date, or key arrives without a restart.</summary>
+    private async Task RecheckAsync()
+    {
+        while (true)
+        {
+            await Task.Delay(LicenseService.RecheckInterval);
+            if (HasLicense && !IsBusy)
+            {
+                await VerifyAsync(showSuccess: false);
+            }
         }
     }
 
@@ -178,7 +192,7 @@ public sealed partial class LicenseViewModel(
 
         try
         {
-            using var _ = activity.Begin("Checking license");
+            using var _ = showSuccess || IsLocked ? activity.Begin("Checking license") : null;
             var result = await licenses.VerifyOnlineAsync();
             log.Info("License", $"Online check: {result.Outcome}; status now {result.State.Status}");
             ApplyState(result.State);
@@ -191,7 +205,7 @@ public sealed partial class LicenseViewModel(
                     activity.Report(result.Message);
                 }
             }
-            else
+            else if (showSuccess || IsLocked || result.Outcome != LicenseCheckOutcome.NetworkError)
             {
                 Message = result.Message;
                 if (result.Outcome == LicenseCheckOutcome.NetworkError && !IsLocked && showSuccess)

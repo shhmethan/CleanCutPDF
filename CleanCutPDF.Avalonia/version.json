@@ -1,9 +1,13 @@
 {
-  "version": "2.0.0",
-  "download_url": "https://github.com/shhmethan/CleanCutPDF/releases/download/v2.0.0/CleanCutPDF-2.0.0-Setup.exe",
-  "sha256": "9107f3204689754976196f318c11cfbb7396baab74d0b3dddd1f1207dd3f322f",
+  "version": "2.0.1",
+  "download_url": "https://github.com/shhmethan/CleanCutPDF/releases/download/v2.0.1/CleanCutPDF-2.0.1-Setup.exe",
+  "sha256": "07759d59699dc3d655896f5bf9ef33b0df69afb60c47b4fe69e2b0d1c7907d81",
   "legacy_upgrade": true,
   "changelog": {
+    "2.0.1": [
+      "Your license is now checked each time CleanCutPDF starts and every hour while it is open, in the background. A changed name at the top of the window, a new end date, or a renewed license shows up by itself. You can still work offline for up to 30 days.",
+      "If your administrator replaces your license key, CleanCutPDF switches to the new one by itself. There is nothing to type in."
+    ],
     "2.0.0": [
       "CleanCutPDF 2 is out of preview. Version numbers are now simply major.minor.patch.",
       "Blank pages on colored paper are now removed too, such as the empty back of a pink SPLIT HERE sheet that used to end up as the first page of the next document.",

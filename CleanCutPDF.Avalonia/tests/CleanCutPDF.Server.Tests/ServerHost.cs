@@ -23,10 +23,16 @@ internal sealed class FakeList : ILicenseList
         return Unreachable ? throw new HttpRequestException("down") : LicenseDocument.Read(Text);
     }
 
-    public async Task UpdateAsync(LicenseEntry? add, string? removeHash, CancellationToken cancellationToken)
+    public Task UpdateAsync(LicenseEntry? add, string? removeHash, bool moveApps, CancellationToken cancellationToken) =>
+        ChangeAsync(text => LicenseDocument.Change(text, add, removeHash, moveApps), cancellationToken);
+
+    public Task RenameAsync(string keyHash, string company, CancellationToken cancellationToken) =>
+        ChangeAsync(text => LicenseDocument.Rename(text, keyHash, company), cancellationToken);
+
+    private async Task ChangeAsync(Func<string, string?> change, CancellationToken cancellationToken)
     {
         await Task.Delay(20, cancellationToken); // Long enough for a second click to overlap.
-        if (Trouble != "refuse" && LicenseDocument.Change(Text, add, removeHash) is { } changed)
+        if (Trouble != "refuse" && change(Text) is { } changed)
         {
             Text = changed;
             Updates++;

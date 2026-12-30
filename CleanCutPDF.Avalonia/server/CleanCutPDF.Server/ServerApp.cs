@@ -36,6 +36,7 @@ public static class ServerApp
         services.AddSingleton<StateStore>();
         services.AddSingleton<AuditLog>();
         services.AddSingleton<AdminAuth>();
+        KeyVault.AddTo(services, options);
         services.AddSingleton<LicenseRequests>();
         services.AddSingleton<FeedbackBox>();
         services.AddSingleton(CreateLicenseList(options));
@@ -215,7 +216,10 @@ public static class ServerApp
 
     private sealed record SignIn(string? Password);
     private sealed record TextInput(string? Text);
-    private sealed record RevokeInput(string? KeyHash);
+    private sealed record LicenseInput(string? KeyHash);
+    private sealed record ReplaceInput(string? KeyHash, bool MoveApps);
+    private sealed record RenameInput(string? KeyHash, string? Name);
+    private sealed record KeyInput(string? KeyHash, string? Key);
     private sealed record FeedbackChange(FeedbackStatus? Status, string? Notes);
 
     private static void MapAdmin(WebApplication app)
@@ -271,17 +275,18 @@ public static class ServerApp
             return Results.NoContent();
         });
 
-        admin.MapGet("/requests", (StateStore store, RequestStatus? status, string? q) =>
+        admin.MapGet("/requests", async (StateStore store, KeyVault vault, RequestStatus? status, string? q) =>
         {
+            var saved = await vault.HashesAsync();
             var state = store.Read();
             return state.Requests.Where(r => status is null || r.Status == status)
                 .Where(r => Matches(q, r.Id, r.Name, r.Email, r.Company, r.LicensedTo, r.Note, r.AdminNotes, r.KeyHash))
-                .OrderByDescending(r => r.CreatedUtc).Select(r => Describe(state, r));
+                .OrderByDescending(r => r.CreatedUtc).Select(r => Describe(state, r, saved));
         });
-        admin.MapGet("/requests/{id}", (string id, StateStore store, LicenseRequests requests) => Describe(store.Read(), requests.Get(id)));
+        admin.MapGet("/requests/{id}", async (string id, StateStore store, KeyVault vault, LicenseRequests requests) =>
+            Describe(store.Read(), requests.Get(id), await vault.HashesAsync()));
         admin.MapPost("/requests/{id}/approve", (string id, ApproveRequest input, LicenseRequests requests, HttpContext context) =>
             requests.ApproveAsync(id, input, Address(context)));
-        admin.MapPost("/requests/{id}/reissue", (string id, LicenseRequests requests, HttpContext context) => requests.ReissueAsync(id, Address(context)));
         admin.MapPost("/requests/{id}/finish", async (string id, LicenseRequests requests, HttpContext context) =>
         {
             await requests.FinishAsync(id, Address(context));
@@ -298,13 +303,29 @@ public static class ServerApp
             return Results.NoContent();
         });
 
-        admin.MapGet("/licenses", async (LicenseRequests requests, StateStore store) =>
+        admin.MapGet("/licenses", async (LicenseRequests requests, StateStore store, KeyVault vault) =>
         {
+            var saved = await vault.HashesAsync();
             var licenses = await requests.ReadListAsync();
             var state = store.Read();
-            return licenses.Select(l => new { l.KeyHash, l.Company, l.Expires, requestId = state.Requests.Find(r => r.KeyHash == l.KeyHash)?.Id });
+            return licenses.Select(l => new { l.KeyHash, l.Company, l.Expires, keySaved = saved.Contains(l.KeyHash), requestId = state.Requests.Find(r => r.KeyHash == l.KeyHash)?.Id });
         });
-        admin.MapPost("/licenses/revoke", async (RevokeInput input, LicenseRequests requests, HttpContext context) =>
+        admin.MapPost("/licenses/replace", (ReplaceInput input, LicenseRequests requests, HttpContext context) =>
+            requests.ReplaceAsync(input.KeyHash, input.MoveApps, Address(context)));
+        admin.MapPost("/licenses/rename", async (RenameInput input, LicenseRequests requests, HttpContext context) =>
+        {
+            await requests.RenameAsync(input.KeyHash, input.Name, Address(context));
+            return Results.NoContent();
+        });
+        // POST, so that a key is never handed out without the CSRF token.
+        admin.MapPost("/licenses/show-key", async (LicenseInput input, LicenseRequests requests, HttpContext context) =>
+            new { key = await requests.ShowKeyAsync(input.KeyHash, Address(context)) });
+        admin.MapPost("/licenses/add-key", async (KeyInput input, LicenseRequests requests, HttpContext context) =>
+        {
+            await requests.AddKeyAsync(input.KeyHash, input.Key, Address(context));
+            return Results.NoContent();
+        });
+        admin.MapPost("/licenses/revoke", async (LicenseInput input, LicenseRequests requests, HttpContext context) =>
         {
             await requests.RevokeAsync(input.KeyHash, Address(context));
             return Results.NoContent();
@@ -339,10 +360,11 @@ public static class ServerApp
     }
 
     /// <summary>For the admin page. The sealed key, the requester's secret, and the encryption key stay on the server.</summary>
-    private static object Describe(ServerState state, LicenseRequest r) => new
+    private static object Describe(ServerState state, LicenseRequest r, IReadOnlySet<string> savedKeys) => new
     {
         r.Id, r.Name, r.Email, r.Company, r.Note, r.AppVersion, r.CreatedUtc, r.Status, r.DecidedUtc, r.Expires, r.LicensedTo, r.KeyHash,
         r.DeliveredUtc, r.MessageToRequester, r.AdminNotes,
+        keySaved = r.KeyHash is not null && savedKeys.Contains(r.KeyHash),
         unfinished = r.Issue is not null,
         sameEmail = state.Requests.Where(o => o.Id != r.Id && o.Email.Equals(r.Email, StringComparison.OrdinalIgnoreCase))
             .Select(o => new { o.Id, o.Status })

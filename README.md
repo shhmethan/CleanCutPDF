@@ -81,7 +81,7 @@ Scan a stack of documents with a `SPLIT HERE` sheet between each one, and CleanC
 ### 🟦 Windows (64-bit)
 
 1. Go to the [Releases](https://github.com/shhmethan/CleanCutPDF/releases) page.
-2. Download the latest installer, such as `CleanCutPDF-2.0.0-Setup.exe`.
+2. Download the latest installer, such as `CleanCutPDF-2.0.1-Setup.exe`.
 3. Run it. No administrator rights are needed.
 4. Open CleanCutPDF and enter your license key on first launch.
 
@@ -130,6 +130,6 @@ For a batch where every client has one document, use **Quick Split** instead. Th
 
 ## 📌 Latest Version
 
-**v2.0.0**
+**v2.0.1**
 
 See the [Releases](https://github.com/shhmethan/CleanCutPDF/releases) page for the latest installer and full release notes. The last 1.x version is 1.10.3.

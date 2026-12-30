@@ -107,6 +107,23 @@ public sealed class ServerPagesTests
         TestHost.Click(Button(host, "Check Now"));
         await TestHost.Until(() => !license.IsLocked && !request.IsBusy, "the license");
         Assert.Equal("Smith & Sons", license.LicensedTo);
+
+        // Renamed on the admin page: the window title follows with the next check.
+        Assert.EndsWith("Licensed to Smith & Sons", host.Window!.Title);
+        await admin.PostAsJsonAsync("admin/api/licenses/rename", new { keyHash = issued.GetProperty("keyHash").GetString(), name = "New Name LLP" });
+        await license.VerifyNowCommand.ExecuteAsync(null);
+        TestHost.Settle();
+        Assert.EndsWith("Licensed to New Name LLP", host.Window!.Title);
+
+        // The key is replaced and the name changed again: the next start picks both up without anyone doing anything.
+        var replaced = await (await admin.PostAsJsonAsync("admin/api/licenses/replace", new { keyHash = issued.GetProperty("keyHash").GetString(), moveApps = true })).Content.ReadFromJsonAsync<JsonElement>();
+        var newHash = replaced.GetProperty("keyHash").GetString()!;
+        await admin.PostAsJsonAsync("admin/api/licenses/rename", new { keyHash = newHash, name = "Third Name" });
+        await license.InitializeAsync();
+        await TestHost.Until(() => license.LicensedTo == "Third Name", "the check at the start");
+        Assert.False(license.IsLocked);
+        Assert.EndsWith("Licensed to Third Name", host.Window!.Title);
+        Assert.Contains(newHash, File.ReadAllText(Path.Combine(host.Root, "data", "license.json")));
         Assert.Contains(issued.GetProperty("key").GetString()!, host.Dialogs.Messages.Single());
         var data = Path.Combine(host.Root, "data");
         Assert.False(File.Exists(Path.Combine(data, "license-request.json")));

@@ -29,8 +29,8 @@ Requires the .NET 10 SDK. User data lives in `~/.cleancutpdf-next/`
 
 ## Licensing and updates
 
-- **License:** read locally at startup (no network). The online list is rechecked at
-  most once every 7 days, in the background. If the server cannot be reached, the app
+- **License:** read locally at startup (no network). The online list is checked at
+  every start and every hour while the app is open, in the background. A replaced key is taken over by itself. If the server cannot be reached, the app
   keeps working for 30 days after the last successful check. Expiry dates are enforced
   and revocations persist. Only the SHA-256 hash of the key is stored. An existing 1.x
   activation is carried over automatically (read-only).
@@ -99,7 +99,7 @@ CleanCutPDF.Avalonia/
 | Waiting for the next page | Neighbouring pages are prefetched at low priority; user requests always jump the queue |
 | Blocking startup | Window shows first; settings and other startup work load asynchronously |
 | Theme change rebuilds the UI | Theme variant swapped in place |
-| License + version downloads block every launch | Saved license checked locally with a weekly background recheck; update check runs every launch in the background |
+| License + version downloads block every launch | Saved license checked locally with a background check at every start; update check runs every launch in the background |
 
 PDFium is process-global and not thread-safe, so the process shares exactly one
 PDF thread (`PdfiumRuntime`).
@@ -124,7 +124,7 @@ Avalonia 12 ships SkiaSharp 3.x.
 1. **Shell & architecture** (done): solution, DI, navigation (Inbox, Split & Rename,
    Rename Only, Settings), async import with drag and drop, background preview with
    cache/cancel/prefetch, settings persistence, theme switching, crash log, tests.
-   Also done: **licensing** (local at startup; online recheck weekly in the background;
+   Also done: **licensing** (local at startup; online check at every start and hourly in the background;
    30-day offline grace; carries over the 1.x activation) and **update checks** (every
    launch, in the background).
 2. **Split & Rename core** (done): diagnostic logging (daily log files, crash reports with

@@ -39,8 +39,8 @@ Done and tested:
 
 - **Phase 1**: solution and DI, navigation shell, background PDF engine (PDFium), page preview
   (cache, cancel, prefetch), settings, light/dark theme, crash log.
-- **Licensing**: the saved license is checked locally at startup (no network); online recheck
-  weekly in the background; 30-day offline grace; expiry enforced; revocation persists; only the
+- **Licensing**: the saved license is checked locally at startup (no network); online check
+  at every start and every hour in the background (since 2.0.1); 30-day offline grace; expiry enforced; revocation persists; only the
   key's SHA-256 hash is stored. The 1.x activation is carried over read-only. A lock screen
   appears over the window when the license doesn't allow use.
 - **Updates**: background check **every launch** (user's choice), via
@@ -186,7 +186,11 @@ Done and tested:
     8.0.1, which got NuGet advisories (NU1902/NU1903) and broke the 0-warning build. PDFsharp is
     only used by the tests now (`TestPdf.cs`); moving it to the test project is a possible cleanup.
 
-- **2.0.0 (out of preview; built and tested, not pushed until the user says so)**:
+- **2.0.1 (built and tested, not pushed until the user says so)**: license check at every start and hourly
+  (`LicenseService.RecheckInterval`), so a renamed license shows in the title bar. Replace Key on the admin page works for
+  every license; `licenses.json` gets `"replaced": {old hash: new hash}` and the app follows it in `VerifyOnlineAsync`
+  (never in `ActivateAsync`: an old key cannot be entered). `PreviousKeyHash` covers GitHub's cached older list.
+- **2.0.0 (released 2026-12-30; out of preview; built and tested, not pushed until the user says so)**:
   - Blank pages: `BlankPageDetector` renders in color and also drops blank *colored* pages (the back of a
     pink SPLIT HERE sheet). A Part that would become empty keeps its pages.
   - `Views/FolderShortcutBar` (one shared `FolderShortcutsViewModel`) is on Inbox, Split & Rename, Rename Only,
@@ -204,7 +208,8 @@ Done and tested:
   - Server (`server/CleanCutPDF.Server`, ASP.NET Core, see `server/README.md`; not in the installer): license
     requests, feedback with attachments, and the admin site `/admin/`. Keys are stored only as SHA-256 in
     `licenses.json` (local test list by default, or GitHub with a token from `CLEANCUT_GITHUB_TOKEN`); the
-    requester's copy is RSA-encrypted to the app's own key. Never put that token in the app or the repo.
+    requester's copy is RSA-encrypted to the app's own key. At the user's request the admin page can show keys again:
+    `KeyVault` (`keys.json`, encrypted with DPAPI, removed on revoke/replace) and Rename / Add Key on Licenses. Never put that token in the app or the repo.
   - The server runs on the user's laptop only while `server/Start Server.cmd` is open (`start-server.ps1`: Tailscale
     Funnel on the laptop only; users need nothing). `AdminOnThisComputerOnly` (default) makes `/admin` 404 through the
     public address. The app keeps feedback in `outbox/` (`FeedbackOutbox`) and unsent license requests in
@@ -215,7 +220,7 @@ Done and tested:
     on 2026-12-30 to the laptop's Tailscale address; renaming the laptop there breaks it). `CLEANCUTPDF_SERVER` overrides it; `CLEANCUTPDF_LICENSE_LIST` works in debug builds only.
   - License end dates without zeros (`2027-3-31`) are now read; before, they meant "never expires".
 
-Tests: `Core.Tests` (269) + `App.Tests` (71) + `Server.Tests` (39), all passing. `App.Tests` runs one test at a
+Tests: `Core.Tests` (269) + `App.Tests` (71) + `Server.Tests` (43), all passing. `App.Tests` runs one test at a
 time (Avalonia has one UI thread per process); `TestHost` runs the whole app on a throwaway folder, and
 `CLEANCUTPDF_TEST_SHOTS=<folder>` saves screenshots of every page.
 `App.Tests` has `Avalonia.Headless` (plain package; `Avalonia.Headless.XUnit` 12 needs xunit v3):

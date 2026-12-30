@@ -9,7 +9,7 @@ public enum FeedbackKind { Problem, Idea, Question, Other }
 /// <summary>A key that has been generated but is not confirmed to be in the license list yet.</summary>
 public sealed record PendingIssue(string KeyHash, string SealedKey, DateOnly? Expires, string Company, string? Replaces, DateTimeOffset StartedUtc);
 
-/// <summary>A license request. The license key itself is never stored, only its hash and a copy only the requester can open.</summary>
+/// <summary>A license request. The license key itself is not in here (see KeyVault), only its hash and a copy only the requester can open.</summary>
 public sealed class LicenseRequest
 {
     public required string Id { get; init; }

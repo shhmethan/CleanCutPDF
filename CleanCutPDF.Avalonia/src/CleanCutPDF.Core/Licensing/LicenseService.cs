@@ -28,8 +28,7 @@ public sealed record LicenseState(
     LicenseStatus Status,
     string? Company,
     DateOnly? Expires,
-    DateTimeOffset? LastVerifiedUtc,
-    bool OnlineCheckDue)
+    DateTimeOffset? LastVerifiedUtc)
 {
     public bool AllowsUse => Status == LicenseStatus.Active;
 }
@@ -46,17 +45,17 @@ public enum LicenseCheckOutcome
 public sealed record LicenseCheckResult(LicenseCheckOutcome Outcome, LicenseState State, string Message);
 
 /// <summary>
-/// License activation and the weekly online recheck.
+/// License activation and the online recheck.
 ///
-/// Policy: the license list is checked online at most once every
-/// <see cref="RecheckInterval"/>, in the background. If the check cannot reach
+/// Policy: the license list is checked online at every start and every
+/// <see cref="RecheckInterval"/> while the app is open, in the background. If the check cannot reach
 /// the server the app keeps working, until <see cref="OfflineGracePeriod"/>
 /// has passed since the last successful check. Only the SHA-256 hash of the
 /// key is stored (the 1.x app stored the key itself).
 /// </summary>
 public sealed class LicenseService(HttpClient http, AppPaths paths, CrashLog crashLog, TimeProvider? clock = null)
 {
-    public static readonly TimeSpan RecheckInterval = TimeSpan.FromDays(7);
+    public static readonly TimeSpan RecheckInterval = TimeSpan.FromHours(1);
     public static readonly TimeSpan OfflineGracePeriod = TimeSpan.FromDays(30);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -69,7 +68,7 @@ public sealed class LicenseService(HttpClient http, AppPaths paths, CrashLog cra
     private readonly SemaphoreSlim _gate = new(1, 1);
     private LicenseRecord? _record;
 
-    public LicenseState Current { get; private set; } = new(LicenseStatus.Missing, null, null, null, false);
+    public LicenseState Current { get; private set; } = new(LicenseStatus.Missing, null, null, null);
 
     /// <summary>
     /// Reads the saved license (or carries over a 1.x activation) without any
@@ -113,7 +112,21 @@ public sealed class LicenseService(HttpClient http, AppPaths paths, CrashLog cra
                     "The license server could not be reached. CleanCutPDF will try again later.");
             }
 
-            if (!list.TryGetValue(_record.KeyHash, out var entry))
+            if (!list.Licenses.TryGetValue(_record.KeyHash, out var entry))
+            {
+                if (list.Replaced.TryGetValue(_record.KeyHash, out var newHash) && list.Licenses.TryGetValue(newHash, out entry))
+                {
+                    // The administrator gave this license a new key; nobody has to type it in.
+                    _record = _record with { KeyHash = newHash.ToLowerInvariant(), PreviousKeyHash = _record.KeyHash };
+                }
+                else if (_record.PreviousKeyHash is { } previous)
+                {
+                    // Right after a switch an older copy of the list can still be handed out, with only the old key in it.
+                    list.Licenses.TryGetValue(previous, out entry);
+                }
+            }
+
+            if (entry is null)
             {
                 _record = _record with { Revoked = true };
                 await SaveRecordAsync(_record, cancellationToken);
@@ -160,7 +173,7 @@ public sealed class LicenseService(HttpClient http, AppPaths paths, CrashLog cra
             }
 
             var hash = HashKey(trimmed);
-            if (!list.TryGetValue(hash, out var entry))
+            if (!list.Licenses.TryGetValue(hash, out var entry))
             {
                 return new LicenseCheckResult(LicenseCheckOutcome.InvalidKey, Current,
                     "That license key is not valid. Check it for typos and try again.");
@@ -213,7 +226,7 @@ public sealed class LicenseService(HttpClient http, AppPaths paths, CrashLog cra
     {
         if (_record is null)
         {
-            return new LicenseState(LicenseStatus.Missing, null, null, null, false);
+            return new LicenseState(LicenseStatus.Missing, null, null, null);
         }
 
         var now = _clock.GetUtcNow();
@@ -223,8 +236,7 @@ public sealed class LicenseService(HttpClient http, AppPaths paths, CrashLog cra
             : sinceVerified > OfflineGracePeriod ? LicenseStatus.VerificationOverdue
             : LicenseStatus.Active;
 
-        return new LicenseState(status, _record.Company, _record.Expires, _record.LastVerifiedUtc,
-            OnlineCheckDue: sinceVerified >= RecheckInterval);
+        return new LicenseState(status, _record.Company, _record.Expires, _record.LastVerifiedUtc);
     }
 
     private bool IsExpired(DateOnly? expires) =>
@@ -233,7 +245,7 @@ public sealed class LicenseService(HttpClient http, AppPaths paths, CrashLog cra
     private static string ExpiredMessage(DateOnly? expires) =>
         $"This license expired{(expires is { } d ? $" on {d:MMMM d, yyyy}" : "")}. Contact your administrator to renew it.";
 
-    private async Task<Dictionary<string, LicenseListEntry>?> TryFetchListAsync(CancellationToken cancellationToken)
+    private async Task<LicenseList?> TryFetchListAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -242,7 +254,7 @@ public sealed class LicenseService(HttpClient http, AppPaths paths, CrashLog cra
             await using var stream = await http.GetStreamAsync(RemoteEndpoints.LicenseList, timeout.Token);
             var document = await JsonSerializer.DeserializeAsync<LicenseListDocument>(stream, JsonOptions, timeout.Token);
             return document?.Licenses is { } licenses
-                ? new Dictionary<string, LicenseListEntry>(licenses, StringComparer.OrdinalIgnoreCase)
+                ? new LicenseList(new(licenses, StringComparer.OrdinalIgnoreCase), new(document.Replaced ?? [], StringComparer.OrdinalIgnoreCase))
                 : null;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -326,11 +338,17 @@ public sealed class LicenseService(HttpClient http, AppPaths paths, CrashLog cra
             System.Globalization.DateTimeStyles.None, out var date) ? date : null;
 
     private sealed record LicenseRecord(
-        string KeyHash, string Company, DateOnly? Expires, DateTimeOffset? LastVerifiedUtc, bool Revoked = false);
+        string KeyHash, string Company, DateOnly? Expires, DateTimeOffset? LastVerifiedUtc, bool Revoked = false,
+        string? PreviousKeyHash = null);
+
+    private sealed record LicenseList(Dictionary<string, LicenseListEntry> Licenses, Dictionary<string, string> Replaced);
 
     private sealed class LicenseListDocument
     {
         public Dictionary<string, LicenseListEntry>? Licenses { get; set; }
+
+        /// <summary>Old key hash → the hash of the key that took its place.</summary>
+        public Dictionary<string, string>? Replaced { get; set; }
     }
 
     private sealed class LicenseListEntry

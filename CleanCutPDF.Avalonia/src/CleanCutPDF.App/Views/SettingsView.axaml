@@ -206,7 +206,7 @@
             <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding License.LastVerifiedText}" />
           </Grid>
           <TextBlock Classes="muted" FontSize="{DynamicResource AppFontSizeSmall}" TextWrapping="Wrap"
-                     Text="The license is checked online in the background once a week. Without internet, CleanCutPDF keeps working for up to 30 days after the last successful check." />
+                     Text="The license is checked online in the background when CleanCutPDF starts and every hour while it is open. Without internet, CleanCutPDF keeps working for up to 30 days after the last successful check." />
           <TextBlock Text="{Binding License.Message}" TextWrapping="Wrap" FontSize="{DynamicResource AppFontSizeSmall}"
                      IsVisible="{Binding License.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <StackPanel Orientation="Horizontal" Spacing="8">

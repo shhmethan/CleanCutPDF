@@ -56,22 +56,13 @@ public sealed class LicenseServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Startup_never_goes_online_and_recheck_is_due_weekly()
+    public async Task Reading_the_saved_license_never_goes_online()
     {
         await ActivateAsync();
         var requestsAfterActivation = _http.RequestCount;
 
-        _clock.Advance(TimeSpan.FromDays(6));
-        var service = NewService();
-        var state = await service.LoadAsync();
-        Assert.True(state.AllowsUse);
-        Assert.False(state.OnlineCheckDue);
-
-        _clock.Advance(TimeSpan.FromDays(1));
-        state = await NewService().LoadAsync();
-        Assert.True(state.AllowsUse);
-        Assert.True(state.OnlineCheckDue);
-
+        _clock.Advance(TimeSpan.FromDays(7));
+        Assert.True((await NewService().LoadAsync()).AllowsUse);
         Assert.Equal(requestsAfterActivation, _http.RequestCount);
     }
 
@@ -138,7 +129,6 @@ public sealed class LicenseServiceTests : IDisposable
 
         Assert.True(state.AllowsUse);
         Assert.Equal("Test Company", state.Company);
-        Assert.False(state.OnlineCheckDue);
         Assert.Equal(0, _http.RequestCount);
         Assert.Equal(legacyJson, await File.ReadAllTextAsync(_paths.LegacyLicenseFile));
         Assert.DoesNotContain(GoodKey, await File.ReadAllTextAsync(_paths.LicenseFile));

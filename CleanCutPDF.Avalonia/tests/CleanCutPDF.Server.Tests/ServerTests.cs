@@ -152,8 +152,8 @@ public sealed class ServerTests
         var id = (await app.SubmitAsync(Details, "2.0.0")).Id;
         app.Forget();
         string[] reads = ["session", "requests", $"requests/{id}", "licenses", "feedback", "feedback/FB-1/attachments/0", "audit"];
-        string[] writes = [$"requests/{id}/approve", $"requests/{id}/reject", $"requests/{id}/reissue", $"requests/{id}/finish", $"requests/{id}/notes",
-            "licenses/revoke", "feedback/FB-1", "feedback/FB-1/delete", "logout"];
+        string[] writes = [$"requests/{id}/approve", $"requests/{id}/reject", $"requests/{id}/finish", $"requests/{id}/notes",
+            "licenses/revoke", "licenses/rename", "licenses/replace", "licenses/show-key", "licenses/add-key", "feedback/FB-1", "feedback/FB-1/delete", "logout"];
         foreach (var path in reads)
         {
             Assert.Equal(HttpStatusCode.Unauthorized, (await server.AdminAsync(path)).Status);
@@ -412,14 +412,151 @@ public sealed class ServerTests
         var app = AppFor(server);
         var id = (await app.SubmitAsync(Details, "2.0.0")).Id;
         await server.SignInAsync();
-        Assert.Equal(HttpStatusCode.Conflict, (await server.AdminAsync($"requests/{id}/reissue", new { })).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await server.AdminAsync("licenses/replace", new { keyHash = Input.Hash("none"), moveApps = true })).Status);
         var old = (await server.AdminAsync($"requests/{id}/approve", Approve())).Body.GetProperty("keyHash").GetString();
-        var replaced = (await server.AdminAsync($"requests/{id}/reissue", new { })).Body;
+        var replaced = (await server.AdminAsync("licenses/replace", new { keyHash = old, moveApps = true })).Body;
         Assert.Equal(2, server.List.Updates);
         Assert.Equal([replaced.GetProperty("keyHash").GetString()], LicenseDocument.Read(server.List.Text).Select(l => l.KeyHash));
         Assert.NotEqual(old, replaced.GetProperty("keyHash").GetString());
         Assert.Equal(replaced.GetProperty("key").GetString(), app.OpenKey(await app.CheckAsync()));
         app.Forget();
+    }
+
+    [Fact]
+    public async Task A_license_can_be_renamed_and_its_key_shown_again_also_after_a_restart()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "cleancut-server-tests-" + Guid.NewGuid().ToString("N"));
+        const string oldKey = "OLD1-KEY2-HAND";
+        var list = new FakeList { Text = """{"licenses": {"HASH": {"company": "By hand", "expires": "2027-3-31", "extra": 1}}}""".Replace("HASH", Input.Hash(oldKey)) };
+        var server = await ServerHost.StartAsync(folder, list);
+        var app = AppFor(server);
+        var id = (await app.SubmitAsync(Details, "2.0.0")).Id;
+        app.Forget();
+        await server.SignInAsync();
+        var issued = (await server.AdminAsync($"requests/{id}/approve", Approve())).Body;
+        var (key, keyHash) = (issued.GetProperty("key").GetString()!, issued.GetProperty("keyHash").GetString()!);
+        Assert.Equal(HttpStatusCode.NoContent, (await server.AdminAsync("licenses/rename", new { keyHash, name = " New Name " })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await server.AdminAsync("licenses/rename", new { keyHash, name = " " })).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await server.AdminAsync("licenses/rename", new { keyHash = Input.Hash("none"), name = "X" })).Status);
+        await server.StopAsync();
+
+        await using var again = await ServerHost.StartAsync(folder, list);
+        await again.SignInAsync();
+        Assert.Equal(key, (await again.AdminAsync("licenses/show-key", new { keyHash })).Body.GetProperty("key").GetString());
+        var request = (await again.AdminAsync($"requests/{id}")).Body;
+        Assert.Equal(("New Name", true), (request.GetProperty("licensedTo").GetString(), request.GetProperty("keySaved").GetBoolean()));
+
+        // A license from before keys were kept: only its real key is accepted. Renaming keeps the rest of the entry.
+        var old = Input.Hash(oldKey);
+        Assert.Equal(HttpStatusCode.NotFound, (await again.AdminAsync("licenses/show-key", new { keyHash = old })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await again.AdminAsync("licenses/add-key", new { keyHash = old, key = "wrong" })).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await again.AdminAsync("licenses/add-key", new { keyHash = old, key = $" {oldKey} " })).Status);
+        Assert.Equal(oldKey, (await again.AdminAsync("licenses/show-key", new { keyHash = old })).Body.GetProperty("key").GetString());
+        Assert.Equal(HttpStatusCode.NoContent, (await again.AdminAsync("licenses/rename", new { keyHash = old, name = "O'Brien & Sons" })).Status);
+        var entry = JsonSerializer.Deserialize<JsonElement>(list.Text).GetProperty("licenses").GetProperty(old);
+        Assert.Equal(("O'Brien & Sons", "2027-3-31", 1), (entry.GetProperty("company").GetString(), entry.GetProperty("expires").GetString(), entry.GetProperty("extra").GetInt32()));
+
+        // Keys are nowhere in readable form, and a replaced or revoked one is not kept.
+        foreach (var text in new[] { again.AllFiles(), list.Text, (await again.AdminAsync("licenses")).Body.GetRawText(), (await again.AdminAsync("audit")).Body.GetRawText() })
+        {
+            Assert.DoesNotContain(key, text);
+            Assert.DoesNotContain(oldKey, text);
+        }
+
+        var replaced = (await again.AdminAsync("licenses/replace", new { keyHash })).Body.GetProperty("keyHash").GetString()!;
+        Assert.Contains("New Name", list.Text);
+        Assert.Equal(HttpStatusCode.NotFound, (await again.AdminAsync("licenses/show-key", new { keyHash })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await again.AdminAsync("licenses/show-key", new { keyHash = replaced })).Status);
+        await again.AdminAsync("licenses/revoke", new { keyHash = replaced });
+        Assert.Equal(HttpStatusCode.NotFound, (await again.AdminAsync("licenses/show-key", new { keyHash = replaced })).Status);
+
+        // An approval that did not go through leaves no key behind.
+        list.Trouble = "refuse";
+        var second = AppFor(again);
+        var other = (await second.SubmitAsync(Details with { Email = "other@example.com" }, "2.0.0")).Id;
+        second.Forget();
+        Assert.Equal(HttpStatusCode.BadGateway, (await again.AdminAsync($"requests/{other}/approve", Approve())).Status);
+        Assert.Equal([old], JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(folder, "keys.json")))!.Keys);
+    }
+
+    [Fact]
+    public async Task Apps_switch_to_a_replaced_key_by_themselves_unless_the_admin_says_no()
+    {
+        const string firstKey = "HAND-MADE-KEY";
+        await using var server = await ServerHost.StartAsync();
+        server.List.Text = """{"licenses": {"HASH": {"company": "By hand", "expires": "2099-3-31"}, "other": {"company": "Other"}}}""".Replace("HASH", Input.Hash(firstKey));
+        using var data = new TempFolder();
+        var paths = new AppPaths(data.Path, Path.Combine(data.Path, "legacy"));
+        async Task<LicenseCheckResult> StartAppAsync(string list)
+        {
+            var app = new LicenseService(new HttpClient(new Answer(list)), paths, new CrashLog(paths));
+            await app.LoadAsync();
+            return app.Current.Status == LicenseStatus.Missing ? await app.ActivateAsync(firstKey) : await app.VerifyOnlineAsync();
+        }
+
+        await server.SignInAsync();
+        async Task<(string Key, string Hash)> ReplaceAsync(string hash, bool moveApps)
+        {
+            var body = (await server.AdminAsync("licenses/replace", new { keyHash = hash, moveApps })).Body;
+            return (body.GetProperty("key").GetString()!, body.GetProperty("keyHash").GetString()!);
+        }
+
+        Assert.Equal(LicenseCheckOutcome.Verified, (await StartAppAsync(server.List.Text)).Outcome);
+        var before = server.List.Text;
+
+        // Replaced twice while the app was closed: it still finds the current key, with the same name and end date.
+        var second = await ReplaceAsync(Input.Hash(firstKey), moveApps: true);
+        var between = server.List.Text;
+        var third = await ReplaceAsync(second.Hash, moveApps: true);
+        Assert.Equal([third.Hash, "other"], LicenseDocument.Read(server.List.Text).Select(l => l.KeyHash)); // Same place in the list.
+        var moved = await StartAppAsync(server.List.Text);
+        Assert.Equal((LicenseCheckOutcome.Verified, "By hand", new DateOnly(2099, 3, 31)), (moved.Outcome, moved.State.Company, moved.State.Expires));
+        Assert.Contains(third.Hash, await File.ReadAllTextAsync(paths.LicenseFile));
+        Assert.DoesNotContain(third.Key, await File.ReadAllTextAsync(paths.LicenseFile));
+
+        // GitHub hands out the older list once more: no lock.
+        Assert.Equal(LicenseCheckOutcome.Verified, (await StartAppAsync(before)).Outcome);
+        Assert.Equal(LicenseCheckOutcome.Verified, (await StartAppAsync(server.List.Text)).Outcome);
+
+        // The old keys can no longer be entered; the new one can.
+        using var elsewhere = new TempFolder();
+        var newPaths = new AppPaths(elsewhere.Path, Path.Combine(elsewhere.Path, "legacy"));
+        var fresh = new LicenseService(new HttpClient(new Answer(server.List.Text)), newPaths, new CrashLog(newPaths));
+        Assert.Equal(LicenseCheckOutcome.InvalidKey, (await fresh.ActivateAsync(firstKey)).Outcome);
+        Assert.Equal(LicenseCheckOutcome.InvalidKey, (await fresh.ActivateAsync(second.Key)).Outcome);
+        Assert.Equal(LicenseCheckOutcome.Verified, (await fresh.ActivateAsync(third.Key)).Outcome);
+        Assert.Equal(third.Key, (await server.AdminAsync("licenses/show-key", new { keyHash = third.Hash })).Body.GetProperty("key").GetString());
+
+        // Without switching, every app with an earlier key locks.
+        var fourth = await ReplaceAsync(third.Hash, moveApps: false);
+        Assert.DoesNotContain("replaced", server.List.Text);
+        Assert.Equal(LicenseCheckOutcome.Revoked, (await StartAppAsync(server.List.Text)).Outcome);
+
+        // An app that is locked already recovers when its key is replaced after all.
+        Assert.Equal(LicenseCheckOutcome.Verified, (await StartAppAsync(between.Replace(second.Hash, fourth.Hash).Replace(Input.Hash(firstKey), third.Hash))).Outcome);
+
+        // Revoking the current key ends it for everyone who switched.
+        var fifth = await ReplaceAsync(fourth.Hash, moveApps: true);
+        await server.AdminAsync("licenses/revoke", new { keyHash = fifth.Hash });
+        Assert.DoesNotContain("replaced", server.List.Text);
+        Assert.Equal(LicenseCheckOutcome.Revoked, (await StartAppAsync(server.List.Text)).Outcome);
+    }
+
+    [Theory]
+    [InlineData("refuse", HttpStatusCode.BadGateway)]
+    [InlineData("lose", HttpStatusCode.OK)]
+    public async Task Replacing_a_key_that_was_added_by_hand_survives_trouble_with_the_list(string trouble, HttpStatusCode expected)
+    {
+        await using var server = await ServerHost.StartAsync();
+        var old = Input.Hash("HAND");
+        server.List.Text = """{"licenses": {"HASH": {"company": "By hand"}}}""".Replace("HASH", old);
+        await server.SignInAsync();
+        server.List.Trouble = trouble;
+        Assert.Equal(expected, (await server.AdminAsync("licenses/replace", new { keyHash = old, moveApps = true })).Status);
+        var current = Assert.Single(LicenseDocument.Read(server.List.Text)).KeyHash;
+        Assert.Equal(trouble == "refuse", current == old);
+        var saved = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(server.Folder, "keys.json")))!.Keys;
+        Assert.Equal(trouble == "refuse" ? [] : [current], saved);
     }
 
     // ───── When GitHub fails ─────
@@ -567,7 +704,7 @@ public sealed class ServerTests
     {
         var github = new FakeGitHub();
         var list = new GitHubLicenseList(new HttpClient(github), new GitHubOptions { Repository = "o/r", Branch = "main" }, "secret-token");
-        await list.UpdateAsync(new LicenseEntry(new string('b', 64), "Private Name", "2030-01-01"), null, default);
+        await list.UpdateAsync(new LicenseEntry(new string('b', 64), "Private Name", "2030-01-01"), null, false, default);
         Assert.Equal(2, github.Puts.Count); // The first one met a conflict, so the newer file was read and changed instead.
         Assert.Equal(["someone-else", new string('b', 64)], LicenseDocument.Read(github.Text).Select(l => l.KeyHash));
         Assert.All(github.Requests, r => Assert.Equal("Bearer secret-token", r));

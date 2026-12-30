@@ -87,11 +87,23 @@ as the account it runs under, then run `CleanCutPDF.Server` as a service. Set `<
 ## How it works
 
 **Keys.** The server generates a random key (about 123 bits) and puts only its SHA-256 hash, the
-"Licensed to" name, and the end date in `licenses.json`. The key is shown once to the admin. For the
+"Licensed to" name, and the end date in `licenses.json`. For the
 requester it is encrypted with a public key the app made for that one request; only that computer can open
-it, and the server deletes its encrypted copy once the app confirms the key works. The key itself is
-never written to disk or to the log on the server. A lost key cannot be looked up; **Replace Key**
-makes a new one and removes the old one in the same update.
+it, and the server deletes that copy once the app confirms the key works.
+
+The admin page can **Show** and **Copy** a key later. For that the server keeps it in `keys.json`, encrypted by Windows
+for the account the server runs under (on other systems, only file permissions protect it). Every look is in the
+audit log. A copy of the data folder on another computer or account cannot open the keys. For a license from before
+keys were kept, choose **Add Key** and enter its key once. **Replace Key** makes a new key and removes the old
+one in the same update; a replaced or revoked key is deleted.
+
+**Replace Key** normally also moves the apps: `licenses.json` gets a "replaced" note (old hash → new hash), and
+CleanCutPDF 2.0.1 or newer switches by itself at its next start, or within an hour while open. The server does not have
+to be on for that. The old key can no longer be entered. Untick the box when someone who should not have the license uses
+it: then every computer needs the new key. CleanCutPDF 1.x and 2.0.0 cannot switch by themselves.
+
+**Rename** changes the "Licensed to" name. The key keeps working, and the app shows the new name at its next
+start, or within an hour while open.
 
 **Approving.** A second approval of the same request is refused. If the same email already has an active
 license, the admin has to confirm. The pending key's hash is saved before GitHub is contacted, so if the
@@ -108,8 +120,9 @@ out for 15 minutes. The password is stored as a PBKDF2 hash.
 PDF, or text, checked by content); 2 GB of attachments in all.
 
 **Data folder:** `state.json` (requests and feedback), `attachments/`, `audit.jsonl` (every request,
-decision, and sign-in), `admin.json` (password hash). Feedback can contain client information, so
+decision, and sign-in), `admin.json` (password hash), `keys.json` and
+`protection/` (encrypted license keys; keep both together). Feedback can contain client information, so
 restrict access to the folder and delete feedback when it is done.
 
 **Timing.** GitHub can serve the old `licenses.json` for about five minutes. An approved app waits
-and unlocks by itself. A revoked license stops working at that computer's next weekly check.
+and unlocks by itself. A revoked license stops working at that computer's next start, or within an hour while open.
