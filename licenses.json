@@ -13,8 +13,12 @@
       "expires": "2027-12-31"
     },
     "4f0eccc318a86525a6b1b50757591a36c535595a0744e0ff0d22385dfaf8e270": {
-    "company": "Vanessa King - Allen Barron, Inc",
-    "expires": "2027-3-31"
+      "company": "Vanessa King - Allen Barron, Inc",
+      "expires": "2027-3-31"
+    },
+    "f09d4faffc5e8786300d73cf69943f2cedd5d4dc26b382fbbcc04ed14b8d435f": {
+      "company": "Your Class Tutor",
+      "expires": "2027-12-30"
     }
   }
 }
