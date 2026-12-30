@@ -48,7 +48,7 @@ Deliberate differences from 1.x:
 | Entry point | `FullApp/pdf_splitter.py` → `PDFSplitterApp().mainloop()` | Single class, ~350 methods |
 | Updater | `FullApp/update.py` (`CleanCutPDFUpdater.exe`) | Downloads installer, verifies SHA-256, relaunches app |
 | Stress tests | `FullApp/stress_test.py` | Dev-only test harness launched from debug console |
-| Resources | `FullApp/resources/favicon.ico`, `split_here_background.pdf` | Icon reused by the new app (copied) |
+| Resources | `FullApp/resources/favicon.ico`, `split_here_background.pdf` | The new app has its own icon since 2.0.2 (`packaging/make-icon.py`) |
 | Build | `CleanCutPDF.spec`, `CleanCutPDFUpdater.spec`, `pdf_splitter.spec` | PyInstaller one-file builds |
 | Installers | `CleanCutPDFInstaller.nsi`, `CleanCutPDF-V1.iss`, `temp.iss` | NSIS / Inno Setup |
 | CI | `.github/workflows/build-macos.yml` | PyInstaller macOS build |

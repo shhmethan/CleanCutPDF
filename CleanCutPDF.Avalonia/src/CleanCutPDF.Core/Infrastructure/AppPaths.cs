@@ -29,6 +29,8 @@ public sealed class AppPaths
     public string LicenseRequestFile => Path.Combine(DataDirectory, "license-request.json");
     /// <summary>Feedback that waits for the server to be online.</summary>
     public string OutboxDirectory => Path.Combine(DataDirectory, "outbox");
+    /// <summary>Answers to feedback, with the secret that collects them.</summary>
+    public string FeedbackRepliesFile => Path.Combine(DataDirectory, "feedback-replies.json");
     public string UpdateCacheFile => Path.Combine(DataDirectory, "update-cache.json");
 
     /// <summary>The 1.x license file. Read once to carry an existing activation forward; never written.</summary>

@@ -325,9 +325,18 @@ function showFeedback(items) {
   ], feedbackDetail);
 }
 
+async function reply(f) {
+  const text = el('textarea', { id: 'reply', maxLength: 4000, required: true });
+  await ask(`Reply to ${f.name || 'this message'}`, 'Send Reply', [
+    el('p', { class: 'muted' }, 'It appears in CleanCutPDF on the computer that sent the message, the next time the app looks while this server is on (at its start, and every 10 minutes while open).'),
+    el('label', { htmlFor: 'reply' }, 'Your reply'), text
+  ], async () => { await api(`feedback/${f.id}/reply`, { text: text.value }); return () => {}; });
+  await load();
+}
+
 function feedbackDetail(f) {
   const change = status => action(status === 'Done' ? 'Mark Done' : status === 'New' ? 'Mark New' : 'Mark In Progress',
-    async () => { await api('feedback/' + f.id, { status }); await load(); }, status === 'Done' ? 'primary' : '');
+    async () => { await api('feedback/' + f.id, { status }); await load(); });
   return el('div', { class: 'card' },
     el('h2', {}, `${f.kind} from ${f.name || 'someone without a name'}`), badge(f.status),
     el('dl', {}, ...row('Received', date(f.createdUtc)), ...row('Email', f.email), ...row('App version', f.appVersion), ...row('ID', f.id)),
@@ -337,11 +346,15 @@ function feedbackDetail(f) {
       const link = el('a', { href: url, target: '_blank', rel: 'noopener', download: a.name }, `${a.name} (${Math.ceil(a.size / 1024)} KB)`);
       return el('div', {}, a.contentType.startsWith('image/') ? el('img', { src: url, alt: a.name, loading: 'lazy' }) : null, link);
     })),
+    ...f.replies.map(r => el('div', { class: 'reply' },
+      el('p', { class: 'message' }, r.text),
+      el('p', { class: 'muted' }, `Your reply, ${date(r.sentUtc)} · ` + (r.deliveredUtc ? `reached their computer ${date(r.deliveredUtc)}` : 'not picked up by the app yet')))),
+    f.canReply ? null : el('p', { class: 'muted' }, 'Sent with an older version of CleanCutPDF, which cannot receive replies.'),
     notes(f.adminNotes, text => api('feedback/' + f.id, { notes: text })),
-    el('div', { class: 'actions' }, ...filters.feedback.filter(s => s !== f.status).map(change),
+    el('div', { class: 'actions' }, f.canReply ? action('Reply…', () => reply(f), 'primary') : null, ...filters.feedback.filter(s => s !== f.status).map(change),
       action('Copy Text', () => navigator.clipboard.writeText(f.message)),
       action('Delete…', async () => {
-        await ask('Delete this feedback?', 'Delete', [el('p', {}, 'The message and its attachments are deleted for good.')],
+        await ask('Delete this feedback?', 'Delete', [el('p', {}, 'The message, its attachments, and your replies are deleted for good. A reply the app has not picked up yet will not arrive.')],
           async () => { await api(`feedback/${f.id}/delete`, {}); return () => {}; });
         await load();
       }, 'danger')));

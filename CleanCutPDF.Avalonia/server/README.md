@@ -3,7 +3,7 @@
 A small web server, separate from the desktop app, for:
 
 - **License requests:** "Request a License" on the app's lock screen, approved or rejected on the admin page.
-- **Feedback:** messages, screenshots, and sample files from the app's Feedback page.
+- **Feedback:** messages, screenshots, and sample files from the app's Feedback page, and your replies to them.
 - **The admin page** (`/admin/`) for both, plus revoking licenses and the audit log.
 
 The app shows Request a License and Feedback only when it knows this server's address (`<CleanCutServerUrl>` in `Directory.Build.props`).
@@ -115,6 +115,12 @@ only it has. End date, status, and everything else about a license are decided o
 in a request are ignored. Every admin call is checked on the server: a session cookie scripts cannot read
 (30 minutes idle, 12 hours at most) plus a token for every change. Five wrong passwords lock that address
 out for 15 minutes. The password is stored as a PBKDF2 hash.
+
+**Replying to feedback.** **Reply…** on a message sends an answer to the computer it came from. Each computer makes a
+random secret and sends only its hash with the feedback; the app collects its replies with the secret. The server does
+not learn which computer or license it is. The app looks at every start, every 10 minutes while open, and when the
+Feedback page is opened; the reply waits on the server until then ("not picked up by the app yet"). Messages from
+versions before 2.0.2 cannot be answered.
 
 **Limits.** 20 submissions per hour and address; five attachments of 15 MB each (40 MB together; PNG, JPEG,
 PDF, or text, checked by content); 2 GB of attachments in all.

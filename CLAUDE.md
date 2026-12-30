@@ -186,6 +186,13 @@ Done and tested:
     8.0.1, which got NuGet advisories (NU1902/NU1903) and broke the 0-warning build. PDFsharp is
     only used by the tests now (`TestPdf.cs`); moving it to the test project is a possible cleanup.
 
+- **2.0.2 (built and tested, not pushed until the user says so)**: default font is Corbel for text and headings (tester
+  request; Comic Neue headings and `AppDisplayFontFamily` are gone). Corbel is Microsoft's, so it is never bundled:
+  `ThemeService.DefaultFontName` falls back to Inter where it is missing. `FontFeatures="+lnum"` on every window gives
+  full-height digits. New icon, drawn by `packaging/make-icon.py` (1.x keeps its own). Feedback replies: `Core/Feedback/FeedbackReplies` (`feedback-replies.json`: a random secret per
+  data folder and the received replies; only the secret's hash goes with feedback, no license or computer name), server
+  `FeedbackBox.ReplyAsync`, `GET /api/feedback/replies`; unread ones show a banner in `MainWindow`. The server has to run
+  this version too. Use the `section-title` class for card headings, not hand-set sizes.
 - **2.0.1 (built and tested, not pushed until the user says so)**: license check at every start and hourly
   (`LicenseService.RecheckInterval`), so a renamed license shows in the title bar. Replace Key on the admin page works for
   every license; `licenses.json` gets `"replaced": {old hash: new hash}` and the app follows it in `VerifyOnlineAsync`
@@ -198,8 +205,8 @@ Done and tested:
   - `YYYY-MM-DD` date format. Each Part shows its file name (`PartViewModel.FileNamePreview`).
   - `Controls/ClientNameBox`: puts the cursor back in the box after a mouse pick.
   - `DocumentStore._openWhenReady`: opens a PDF that was still loading when the one before it was finished.
-  - Look: warm palettes in `ThemeService`, bundled fonts in `Assets/Fonts` (Caladea for text, Comic Neue for
-    headings via `AppDisplayFontFamily`, only with the default font). A missing saved font falls back to Caladea.
+  - Look: warm palettes in `ThemeService`, bundled fonts in `Assets/Fonts` (Caladea, Comic Neue; only
+    choices in Settings since 2.0.2). A missing saved font falls back to the default.
   - Workspace sharing: `Core/Workspaces/WorkspaceSharing` (`.ccworkspace` JSON: workspaces and the fields they
     use). Import asks about same names (keep both / replace) and about fields set up differently (keep mine / use
     the file's); labels, defaults, required, and autofill become per-workspace overrides so other workspaces do
@@ -220,7 +227,7 @@ Done and tested:
     on 2026-12-30 to the laptop's Tailscale address; renaming the laptop there breaks it). `CLEANCUTPDF_SERVER` overrides it; `CLEANCUTPDF_LICENSE_LIST` works in debug builds only.
   - License end dates without zeros (`2027-3-31`) are now read; before, they meant "never expires".
 
-Tests: `Core.Tests` (269) + `App.Tests` (71) + `Server.Tests` (43), all passing. `App.Tests` runs one test at a
+Tests: `Core.Tests` (269) + `App.Tests` (73) + `Server.Tests` (45), all passing. `App.Tests` runs one test at a
 time (Avalonia has one UI thread per process); `TestHost` runs the whole app on a throwaway folder, and
 `CLEANCUTPDF_TEST_SHOTS=<folder>` saves screenshots of every page.
 `App.Tests` has `Avalonia.Headless` (plain package; `Avalonia.Headless.XUnit` 12 needs xunit v3):

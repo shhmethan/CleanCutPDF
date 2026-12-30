@@ -180,6 +180,8 @@ public static class ServerApp
 
     // ───── For the app ─────
 
+    private sealed record ReceivedReplies(List<string>? Ids);
+
     private static void MapPublic(WebApplication app)
     {
         // The app asks this while something waits to be sent.
@@ -204,6 +206,14 @@ public static class ServerApp
             context.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = FeedbackBox.MaxTotalBytes + 1024 * 1024;
             return Results.Json(new { id = await box.SubmitAsync(await context.Request.ReadFormAsync(), Address(context)) });
         }).RequireRateLimiting("submit");
+
+        app.MapGet("/api/feedback/replies", (FeedbackBox box, HttpContext context) =>
+            box.RepliesFor(context.Request.Headers["X-Request-Secret"])).RequireRateLimiting("status");
+        app.MapPost("/api/feedback/replies/received", async (ReceivedReplies input, FeedbackBox box, HttpContext context) =>
+        {
+            await box.ConfirmRepliesAsync(context.Request.Headers["X-Request-Secret"], input.Ids);
+            return Results.NoContent();
+        }).RequireRateLimiting("status");
 
         // Lets a debug build of the app check keys against the local test list. The real list is on GitHub.
         if (app.Services.GetRequiredService<ILicenseList>() is FileLicenseList local)
@@ -333,9 +343,9 @@ public static class ServerApp
 
         admin.MapGet("/feedback", (StateStore store, FeedbackStatus? status, string? q) => store.Read().Feedback
             .Where(f => status is null || f.Status == status)
-            .Where(f => Matches(q, f.Id, f.Name, f.Email, f.Message, f.AdminNotes))
+            .Where(f => Matches(q, [f.Id, f.Name, f.Email, f.Message, f.AdminNotes, .. f.Replies.Select(r => r.Text)]))
             .OrderByDescending(f => f.CreatedUtc)
-            .Select(f => new { f.Id, f.Kind, f.Name, f.Email, f.Message, f.AppVersion, f.CreatedUtc, f.Status, f.AdminNotes, f.Attachments }));
+            .Select(f => new { f.Id, f.Kind, f.Name, f.Email, f.Message, f.AppVersion, f.CreatedUtc, f.Status, f.AdminNotes, f.Attachments, f.Replies, canReply = f.ReplyHash.Length > 0 }));
         admin.MapGet("/feedback/{id}/attachments/{index:int}", (string id, int index, FeedbackBox box, HttpContext context) =>
         {
             var (path, info) = box.OpenAttachment(id, index);
@@ -348,6 +358,11 @@ public static class ServerApp
         admin.MapPost("/feedback/{id}", async (string id, FeedbackChange input, FeedbackBox box) =>
         {
             await box.UpdateAsync(id, input.Status, input.Notes);
+            return Results.NoContent();
+        });
+        admin.MapPost("/feedback/{id}/reply", async (string id, TextInput input, FeedbackBox box, HttpContext context) =>
+        {
+            await box.ReplyAsync(id, input.Text, Address(context));
             return Results.NoContent();
         });
         admin.MapPost("/feedback/{id}/delete", async (string id, FeedbackBox box, HttpContext context) =>

@@ -48,7 +48,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _reset = reset;
         _activity = activity;
         _crashLog = crashLog;
-        FontOptions = [new FontOption("", "Caladea (default)"), .. ThemeService.BundledFonts.Skip(1).Select(f => new FontOption(f, f)),
+        FontOptions = [new FontOption("", $"{ThemeService.DefaultFontName} (default)"), .. ThemeService.BundledFonts.Select(f => new FontOption(f, f)),
             .. ThemeService.InstalledFontChoices().Select(f => new FontOption(f, f))];
         Shortcuts = shortcuts;
         LegacyImport = legacyImport;

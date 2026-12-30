@@ -5,8 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <Version>2.0.1</Version>
-    <InformationalVersion>2.0.1</InformationalVersion>
+    <Version>2.0.2</Version>
+    <InformationalVersion>2.0.2</InformationalVersion>
     <!-- Address of the CleanCutPDF server (server/README.md), for example https://cleancut.example.com/
          Blank = not hosted yet: Request a License and the Feedback page stay hidden. -->
     <CleanCutServerUrl>https://ethans-laptop.tail0e6ade.ts.net/</CleanCutServerUrl>

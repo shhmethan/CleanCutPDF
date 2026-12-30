@@ -29,7 +29,7 @@ public sealed class AppSettings
     public AppThemeMode Theme { get; set; } = AppThemeMode.Light;
     public AppAccent Accent { get; set; } = AppAccent.Blue;
 
-    /// <summary>Font family name; empty means the built-in default (Caladea, with Comic Neue headings).</summary>
+    /// <summary>Font family name; empty means the built-in default (Corbel, or Inter where Corbel is missing).</summary>
     public string FontFamily { get; set; } = string.Empty;
 
     public int FontSize { get; set; } = DefaultFontSize;

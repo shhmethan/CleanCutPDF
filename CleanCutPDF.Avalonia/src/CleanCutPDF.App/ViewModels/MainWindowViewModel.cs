@@ -42,7 +42,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private bool _shortcutRunning;
     private readonly HelpViewModel _help;
     private readonly LegacyDataLocator _legacyData;
-    private readonly FeedbackViewModel _feedback;
     private readonly WorkspacesViewModel _workspacesPage;
 
     /// <summary>Asks the window to put the keyboard focus in a named control (or its first input).</summary>
@@ -195,7 +194,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Activity = activity;
         License = license;
         LicenseRequest = licenseRequest;
-        _feedback = feedback;
+        Feedback = feedback;
         Updates = updates;
         License.StateChanged += (_, _) => OnPropertyChanged(nameof(Title));
 
@@ -230,6 +229,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public UpdatesViewModel Updates { get; }
 
+    public FeedbackViewModel Feedback { get; }
+
+    [RelayCommand]
+    private void ReadReply() => SelectedNavigationItem = NavigationItems.First(item => item.Page == AppPage.Feedback);
+
     public IReadOnlyList<NavigationItem> NavigationItems { get; }
 
     public ActivityService Activity { get; }
@@ -262,6 +266,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     partial void OnSelectedNavigationItemChanged(NavigationItem? value)
     {
+        Feedback.IsOpen = value?.Page == AppPage.Feedback;
         if (value is not null)
         {
             _log?.Debug("Navigation", value.Title);
@@ -283,7 +288,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             // check and the every-launch update check run in the background.
             await License.InitializeAsync();
             _ = LicenseRequest.InitializeAsync();
-            _ = _feedback.InitializeAsync();
+            _ = Feedback.InitializeAsync();
             _ = Updates.InitializeAsync();
 
             var legacy = _settingsPage.LoadLegacyStatusAsync();
@@ -375,7 +380,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 await _quickSplit.SplitAsync(paths);
                 return;
             case AppPage.Feedback:
-                await _feedback.AddAsync(paths);
+                await Feedback.AddAsync(paths);
                 return;
         }
 

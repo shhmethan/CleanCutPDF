@@ -215,19 +215,21 @@ public sealed class PagesTests
     // ───── Looks ─────
 
     [Theory]
-    [InlineData("", "Caladea", "Comic Neue")]
-    [InlineData("Comic Neue", "Comic Neue", "Comic Neue")]
-    [InlineData("Inter", "Inter", "Inter")]
-    [InlineData("A font nobody has", "Caladea", "Caladea")]
-    public Task The_fonts_really_used_are_the_chosen_ones(string saved, string text, string headings) => HeadlessApp.RunAsync(() =>
+    [InlineData("", null)]
+    [InlineData("Caladea", "Caladea")]
+    [InlineData("Comic Neue", "Comic Neue")]
+    [InlineData("Inter", "Inter")]
+    [InlineData("A font nobody has", null)]
+    public Task The_fonts_really_used_are_the_chosen_ones(string saved, string? expected) => HeadlessApp.RunAsync(() =>
     {
         using var host = new TestHost();
+        var text = expected ?? ThemeService.DefaultFontName; // Corbel, or Inter on a computer without it.
         host.Settings.Update(s => s.FontFamily = saved);
         host.Show(AppPage.Help);
         string Drawn(TextBlock block) => new Typeface(block.FontFamily, block.FontStyle, block.FontWeight).GlyphTypeface.FamilyName;
         var blocks = host.All<TextBlock>().Where(t => t.IsEffectivelyVisible).ToList();
         Assert.Equal(text, Drawn(blocks.First(t => t.Classes.Contains("tip"))));
-        Assert.StartsWith(headings, Drawn(blocks.First(t => t.Classes.Contains("page-title")))); // "Inter SemiBold" is a face of Inter.
+        Assert.StartsWith(text, Drawn(blocks.First(t => t.Classes.Contains("page-title")))); // "Inter SemiBold" is a face of Inter.
         Assert.Equal(text, Drawn(blocks.First(t => t.Text == "Show the Tour")));
     });
 

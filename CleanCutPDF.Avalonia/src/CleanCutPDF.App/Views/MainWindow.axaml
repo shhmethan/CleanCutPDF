@@ -19,7 +19,7 @@
         <DockPanel>
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="12,14,10,10">
             <StackPanel Margin="6,4,0,4" Spacing="2" IsVisible="{Binding !IsSidebarCollapsed}">
-              <TextBlock Text="CleanCutPDF" Classes="display" Foreground="{DynamicResource AccentText}" FontSize="{DynamicResource AppFontSizeBrand}" FontWeight="SemiBold" />
+              <TextBlock Text="CleanCutPDF" Foreground="{DynamicResource AccentText}" FontSize="{DynamicResource AppFontSizeBrand}" FontWeight="SemiBold" />
               <TextBlock Text="Split, name, done." Classes="muted" FontSize="{DynamicResource AppFontSizeSmall}" />
             </StackPanel>
             <Button Grid.Column="1" Content="☰" Width="40" MinWidth="0" Padding="0,6" VerticalAlignment="Top"
@@ -46,6 +46,15 @@
       </Border>
 
       <DockPanel Grid.Column="1">
+        <Border DockPanel.Dock="Top" IsVisible="{Binding Feedback.HasUnread}"
+                Background="{DynamicResource SidebarBackground}"
+                BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,0,0,1" Padding="16,10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="💬 There is a reply to your feedback." FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Read Reply" Classes="accent" Command="{Binding ReadReplyCommand}" />
+          </Grid>
+        </Border>
+
         <!-- Update banner: informational only, never blocks work -->
         <Border DockPanel.Dock="Top" IsVisible="{Binding Updates.IsBannerVisible}"
                 Background="{DynamicResource SidebarBackground}"
@@ -91,7 +100,7 @@
       <ScrollViewer>
       <Border Classes="card" Width="480" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24" Margin="0,16">
         <StackPanel Spacing="12">
-          <TextBlock Text="{Binding License.Headline}" Classes="display" FontSize="{DynamicResource AppFontSizeBrand}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding License.Headline}" FontSize="{DynamicResource AppFontSizeBrand}" FontWeight="SemiBold" />
           <TextBlock Text="{Binding License.Explanation}" TextWrapping="Wrap" Classes="muted" />
 
           <StackPanel Spacing="8" IsVisible="{Binding License.ShowKeyEntry}">

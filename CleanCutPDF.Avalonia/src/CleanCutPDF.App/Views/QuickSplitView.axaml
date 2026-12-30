@@ -62,7 +62,7 @@
       <StackPanel IsVisible="{Binding !HasJobs}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
                   IsHitTestVisible="False">
         <TextBlock Text="⚡" FontSize="{DynamicResource AppFontSizeIcon}" HorizontalAlignment="Center" />
-        <TextBlock Text="Drop one or more PDFs here" Classes="display" FontSize="{DynamicResource AppFontSizeHeader}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+        <TextBlock Text="Drop one or more PDFs here" FontSize="{DynamicResource AppFontSizeHeader}" FontWeight="SemiBold" HorizontalAlignment="Center" />
         <TextBlock Text="or click Open PDFs…" Classes="muted" HorizontalAlignment="Center" />
       </StackPanel>
     </Grid>

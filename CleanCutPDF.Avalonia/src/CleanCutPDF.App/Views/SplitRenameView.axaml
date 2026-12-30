@@ -40,7 +40,7 @@
     <StackPanel Grid.Column="1" IsVisible="{Binding !HasDocument}" HorizontalAlignment="Center" VerticalAlignment="Center"
                 Spacing="12">
       <TextBlock Text="✂" FontSize="{DynamicResource AppFontSizeIcon}" HorizontalAlignment="Center" />
-      <TextBlock Text="No PDF open" Classes="display" FontSize="{DynamicResource AppFontSizeHeader}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+      <TextBlock Text="No PDF open" FontSize="{DynamicResource AppFontSizeHeader}" FontWeight="SemiBold" HorizontalAlignment="Center" />
       <TextBlock Text="{Binding EmptyHint}" Classes="muted" HorizontalAlignment="Center" />
       <Button Content="Go to Inbox" Command="{Binding BackToInboxCommand}" HorizontalAlignment="Center" />
       <Button Content="↶ Undo Last Export" Command="{Binding UndoLastExportCommand}" HorizontalAlignment="Center"

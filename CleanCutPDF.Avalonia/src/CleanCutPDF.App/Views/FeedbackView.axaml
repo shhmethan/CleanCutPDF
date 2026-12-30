@@ -9,6 +9,29 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="820" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
       <StackPanel Margin="24" Spacing="14">
         <TextBlock Text="Feedback" Classes="page-title" />
+        <Border Classes="card" IsVisible="{Binding HasReplies}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Replies to your feedback" Classes="section-title" />
+            <ItemsControl ItemsSource="{Binding Replies}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="fb:FeedbackReply">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,6">
+                    <StackPanel Spacing="3">
+                      <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding SentUtc.LocalDateTime, StringFormat='{}{0:MMMM d, yyyy, h:mm tt}'}" Classes="muted"
+                                 FontSize="{DynamicResource AppFontSizeSmall}" />
+                      <TextBlock Text="{Binding Message, StringFormat='You wrote: {0}'}" Classes="muted" FontSize="{DynamicResource AppFontSizeSmall}"
+                                 MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Message}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Delete…" VerticalAlignment="Top" CommandParameter="{Binding}"
+                            AutomationProperties.Name="Delete this reply"
+                            Command="{Binding $parent[UserControl].((vm:FeedbackViewModel)DataContext).DeleteReplyCommand}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
         <Border Classes="card">
           <StackPanel Spacing="12">
             <TextBlock TextWrapping="Wrap"

@@ -22,8 +22,7 @@
       <CornerRadius x:Key="CardCornerRadius">16</CornerRadius>
 
       <!-- Defaults; ThemeService replaces these at runtime from the font settings. -->
-      <FontFamily x:Key="AppFontFamily">avares://CleanCutPDF/Assets/Fonts#Caladea</FontFamily>
-      <FontFamily x:Key="AppDisplayFontFamily">avares://CleanCutPDF/Assets/Fonts#Comic Neue</FontFamily>
+      <FontFamily x:Key="AppFontFamily">Corbel</FontFamily>
       <x:Double x:Key="AppFontSize">14</x:Double>
       <x:Double x:Key="AppFontSizeSmall">12</x:Double>
       <x:Double x:Key="AppFontSizeMedium">15</x:Double>
@@ -35,16 +34,13 @@
     </ResourceDictionary>
   </Styles.Resources>
 
-  <!-- Every window (including dialogs) follows the chosen font. -->
+  <!-- Every window (including dialogs) follows the chosen font. lnum: full-height digits; Corbel's
+       own default digits dip below the line, which makes dates and amounts harder to read. -->
   <Style Selector=":is(Window)">
     <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
     <Setter Property="FontSize" Value="{DynamicResource AppFontSize}" />
+    <Setter Property="FontFeatures" Value="+lnum" />
     <Setter Property="Background" Value="{DynamicResource AppBackground}" />
-  </Style>
-
-  <!-- Headings in the friendlier display font (the chosen font when the user picked one). -->
-  <Style Selector="TextBlock.display">
-    <Setter Property="FontFamily" Value="{DynamicResource AppDisplayFontFamily}" />
   </Style>
 
   <Style Selector="Button">
@@ -66,13 +62,11 @@
   </Style>
 
   <Style Selector="TextBlock.section-title">
-    <Setter Property="FontFamily" Value="{DynamicResource AppDisplayFontFamily}" />
     <Setter Property="FontSize" Value="{DynamicResource AppFontSizeLarge}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
   <Style Selector="TextBlock.page-title">
-    <Setter Property="FontFamily" Value="{DynamicResource AppDisplayFontFamily}" />
     <Setter Property="FontSize" Value="{DynamicResource AppFontSizeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource AccentText}" />

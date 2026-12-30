@@ -49,6 +49,8 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; mar
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 .message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.reply { border-left: 4px solid var(--accent); padding: .1rem .8rem; margin-top: 1rem; }
+.reply p { margin: .3rem 0; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .warning { border-left: 4px solid var(--bad); padding: .3rem .8rem; }
 .attachments { display: grid; gap: .8rem; margin-top: 1rem; }

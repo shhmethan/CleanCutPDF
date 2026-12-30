@@ -122,8 +122,11 @@ public partial class App : Application
         services.AddSingleton(sp => new LicenseRequestClient(
             new ServerConnection(sp.GetRequiredService<HttpClient>(), RemoteEndpoints.Server), sp.GetRequiredService<AppPaths>()));
         // Its own client: attachments on a slow connection take longer than any other request.
-        services.AddSingleton(_ => new FeedbackClient(
-            new ServerConnection(new HttpClient(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) }) { Timeout = TimeSpan.FromMinutes(5) }, RemoteEndpoints.Server)));
+        services.AddSingleton(sp => new FeedbackClient(
+            new ServerConnection(new HttpClient(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) }) { Timeout = TimeSpan.FromMinutes(5) }, RemoteEndpoints.Server),
+            sp.GetRequiredService<FeedbackReplies>()));
+        services.AddSingleton(sp => new FeedbackReplies(
+            new ServerConnection(sp.GetRequiredService<HttpClient>(), RemoteEndpoints.Server), sp.GetRequiredService<AppPaths>()));
         services.AddSingleton<FeedbackOutbox>();
         services.AddSingleton<UpdateService>(sp => new UpdateService(
             sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ISettingsService>(),

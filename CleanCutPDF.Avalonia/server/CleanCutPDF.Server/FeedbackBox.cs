@@ -2,12 +2,16 @@ using System.Text;
 
 namespace CleanCutPDF.Server;
 
+public sealed record ReplyForSender(string Id, string Text, DateTimeOffset SentUtc, string Message);
+
 /// <summary>Messages, screenshots, and sample PDFs sent from the app's Feedback page.</summary>
 public sealed class FeedbackBox(StateStore store, AuditLog audit, ServerOptions options, TimeProvider clock)
 {
     public const int MaxFiles = 5;
     public const long MaxFileBytes = 15 * 1024 * 1024;
     public const long MaxTotalBytes = 40 * 1024 * 1024;
+
+    public const int MaxReplies = 50;
 
     /// <summary>One at a time, so two large messages cannot both slip under the storage limit.</summary>
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -27,6 +31,7 @@ public sealed class FeedbackBox(StateStore store, AuditLog audit, ServerOptions 
         var email = Input.Email(form["email"], required: false);
         var message = Input.Text(form["message"], "Message", 10_000, required: true);
         var version = Input.Line(form["appVersion"], "App version", 40, required: false);
+        var replyHash = form["replyHash"].ToString() is { Length: > 0 } hash ? Input.Sha256Hex(hash, "The reply code") : "";
         if (form.Files.Count > MaxFiles)
         {
             throw ApiException.Invalid($"Attach at most {MaxFiles} files.");
@@ -73,7 +78,7 @@ public sealed class FeedbackBox(StateStore store, AuditLog audit, ServerOptions 
                 s.Feedback.Add(new FeedbackItem
                 {
                     Id = id, ClientId = clientId, Kind = kind, Name = name, Email = email, Message = message, AppVersion = version,
-                    CreatedUtc = clock.GetUtcNow(), Attachments = attachments
+                    CreatedUtc = clock.GetUtcNow(), Attachments = attachments, ReplyHash = replyHash
                 });
                 return true;
             });
@@ -110,6 +115,61 @@ public sealed class FeedbackBox(StateStore store, AuditLog audit, ServerOptions 
         item.AdminNotes = notes is null ? item.AdminNotes : Input.Text(notes, "Notes", 4000);
         return true;
     });
+
+    public async Task ReplyAsync(string id, string? text, string? address)
+    {
+        await store.ChangeAsync(state =>
+        {
+            var item = Find(state, id);
+            if (item.ReplyHash.Length == 0)
+            {
+                throw new ApiException(409, "no_reply", "This message was sent with an older version of CleanCutPDF, which cannot receive replies.");
+            }
+
+            if (item.Replies.Count >= MaxReplies)
+            {
+                throw ApiException.Invalid($"A message can have at most {MaxReplies} replies.");
+            }
+
+            item.Replies.Add(new FeedbackReply { Id = Input.NewId("RE"), Text = Input.Text(text, "Reply", 4000, required: true), SentUtc = clock.GetUtcNow() });
+            return true;
+        });
+        audit.Write("feedback.replied", id, null, address);
+    }
+
+    /// <summary>What the app with this secret has not collected yet.</summary>
+    public IReadOnlyList<ReplyForSender> RepliesFor(string? secret) => OwnedBy(store.Read(), secret)
+        .SelectMany(f => f.Replies.Where(r => r.DeliveredUtc is null).Select(r => new ReplyForSender(r.Id, r.Text, r.SentUtc, f.Message)))
+        .ToList();
+
+    public async Task ConfirmRepliesAsync(string? secret, IReadOnlyList<string>? ids)
+    {
+        if (ids is null || !RepliesFor(secret).Any(r => ids.Contains(r.Id)))
+        {
+            return; // Nothing to write down.
+        }
+
+        await store.ChangeAsync(state =>
+        {
+            foreach (var reply in OwnedBy(state, secret).SelectMany(f => f.Replies).Where(r => r.DeliveredUtc is null && ids.Contains(r.Id)))
+            {
+                reply.DeliveredUtc = clock.GetUtcNow();
+            }
+
+            return true;
+        });
+    }
+
+    private static IEnumerable<FeedbackItem> OwnedBy(ServerState state, string? secret)
+    {
+        if (string.IsNullOrEmpty(secret))
+        {
+            throw ApiException.NotFound();
+        }
+
+        var hash = Input.Hash(secret);
+        return state.Feedback.Where(f => f.ReplyHash.Length > 0 && Input.SameHash(f.ReplyHash, hash));
+    }
 
     public async Task DeleteAsync(string id, string? address)
     {

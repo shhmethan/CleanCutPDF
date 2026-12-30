@@ -18,11 +18,12 @@ public sealed record FeedbackKindOption(FeedbackKind Kind, string Label)
 /// <summary>The Feedback page: a message with screenshots or sample files, sent to the admin site instead of by email.</summary>
 public sealed partial class FeedbackViewModel : ObservableObject
 {
-    /// <summary>How often the server is asked whether it is on, and only while something waits to be sent.</summary>
+    /// <summary>How often the server is asked whether it is on, and only while something waits to be sent or a reply can come.</summary>
     private static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(10);
 
     private readonly FeedbackClient _client;
     private readonly FeedbackOutbox _outbox;
+    private readonly FeedbackReplies _replies;
     private readonly ActivityService _activity;
     private bool _retrying;
     private readonly IDialogService _dialogs;
@@ -31,9 +32,9 @@ public sealed partial class FeedbackViewModel : ObservableObject
     private readonly AppLog _log;
     private string _clientId = Guid.NewGuid().ToString("N");
 
-    public FeedbackViewModel(FeedbackClient client, FeedbackOutbox outbox, ActivityService activity, IDialogService dialogs, ISettingsService settings, CrashLog crashLog, AppLog log)
+    public FeedbackViewModel(FeedbackClient client, FeedbackOutbox outbox, FeedbackReplies replies, ActivityService activity, IDialogService dialogs, ISettingsService settings, CrashLog crashLog, AppLog log)
     {
-        (_outbox, _activity) = (outbox, activity);
+        (_outbox, _replies, _activity) = (outbox, replies, activity);
         (_client, _dialogs, _settings, _crashLog, _log) = (client, dialogs, settings, crashLog, log);
         SelectedKind = Kinds[0];
         Name = settings.Current.FeedbackName;
@@ -46,6 +47,7 @@ public sealed partial class FeedbackViewModel : ObservableObject
         };
         Files.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasFiles));
         Waiting.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasWaiting));
+        Replies.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasReplies));
     }
 
     public bool IsAvailable => _client.IsAvailable;
@@ -67,12 +69,91 @@ public sealed partial class FeedbackViewModel : ObservableObject
 
     public bool HasWaiting => Waiting.Count > 0;
 
-    /// <summary>Sends what was written while the server was off. Call once at startup.</summary>
+    /// <summary>Answers to feedback sent from this computer, newest first.</summary>
+    public ObservableCollection<FeedbackReply> Replies { get; } = [];
+
+    public bool HasReplies => Replies.Count > 0;
+
+    /// <summary>A reply came in that has not been on the screen yet; the main window says so.</summary>
+    [ObservableProperty]
+    public partial bool HasUnread { get; private set; }
+
+    /// <summary>The Feedback page is the one being shown. Opening it marks the replies as read.</summary>
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    partial void OnIsOpenChanged(bool value)
+    {
+        if (value && IsAvailable)
+        {
+            _ = CheckRepliesAsync();
+        }
+    }
+
+    /// <summary>Sends what was written while the server was off and collects replies. Call once at startup.</summary>
     public async Task InitializeAsync()
     {
         if (IsAvailable)
         {
             await SendWaitingAsync();
+            await CheckRepliesAsync();
+            _ = RetryAsync();
+        }
+    }
+
+    private async Task CheckRepliesAsync()
+    {
+        try
+        {
+            await _replies.LoadAsync();
+            await ShowRepliesAsync(); // The saved ones right away: the server may be off or slow.
+            if (await _replies.CheckAsync() is > 0 and var count)
+            {
+                _activity.Report(count == 1 ? "There is a reply to your feedback." : $"There are {count} replies to your feedback.");
+                _log.Info("Feedback", $"Received {count} repl{(count == 1 ? "y" : "ies")}");
+                await ShowRepliesAsync();
+            }
+        }
+        catch (ServerException)
+        {
+            // Not online; asked again later.
+        }
+        catch (Exception error)
+        {
+            _crashLog.Write("Collecting feedback replies failed", error);
+        }
+    }
+
+    private async Task ShowRepliesAsync()
+    {
+        if (IsOpen)
+        {
+            await _replies.MarkAllReadAsync();
+        }
+
+        var items = _replies.Items;
+        HasUnread = items.Any(r => !r.IsRead);
+        if (!items.Select(r => r.Id).SequenceEqual(Replies.Select(r => r.Id)))
+        {
+            Replies.Clear();
+            items.ToList().ForEach(Replies.Add);
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteReplyAsync(FeedbackReply reply)
+    {
+        if (await _dialogs.ConfirmAsync("Delete Reply", "Delete this reply from this computer?", "Delete"))
+        {
+            try
+            {
+                await _replies.RemoveAsync(reply);
+                await ShowRepliesAsync();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Status = "The reply could not be deleted.";
+            }
         }
     }
 
@@ -123,13 +204,15 @@ public sealed partial class FeedbackViewModel : ObservableObject
         _retrying = true;
         try
         {
-            while (Waiting.Any(w => w.Problem is null))
+            while (_replies.CanHaveReplies || Waiting.Any(w => w.Problem is null))
             {
                 await Task.Delay(RetryInterval);
                 if (!IsBusy)
                 {
                     await SendWaitingAsync();
                 }
+
+                await CheckRepliesAsync();
             }
         }
         finally
@@ -289,11 +372,8 @@ public sealed partial class FeedbackViewModel : ObservableObject
             Files.Clear();
             Status = saved
                 ? "Thank you! The server is not online right now, so your message is saved. It is sent by itself once the server is on."
-                : "Thank you! Your message was sent.";
-            if (saved)
-            {
-                _ = RetryAsync();
-            }
+                : "Thank you! Your message was sent. If there is a reply, it appears on this page.";
+            _ = RetryAsync();
         }
         catch (ServerException error)
         {

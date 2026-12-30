@@ -1,9 +1,15 @@
 {
-  "version": "2.0.1",
-  "download_url": "https://github.com/shhmethan/CleanCutPDF/releases/download/v2.0.1/CleanCutPDF-2.0.1-Setup.exe",
-  "sha256": "07759d59699dc3d655896f5bf9ef33b0df69afb60c47b4fe69e2b0d1c7907d81",
+  "version": "2.0.2",
+  "download_url": "https://github.com/shhmethan/CleanCutPDF/releases/download/v2.0.2/CleanCutPDF-2.0.2-Setup.exe",
+  "sha256": "f78d4ef74bfee87a7c8e400528f594078e952ce72948fecdc01b92bd269805a2",
   "legacy_upgrade": true,
   "changelog": {
+    "2.0.2": [
+      "The default font is now Corbel, for both text and headings. If you chose another font in Settings, it stays as it is. Caladea and Comic Neue are still in the font list.",
+      "You can now get replies to your feedback. A note at the top of the window tells you when there is one, and it stays on the Feedback page until you delete it. This works for feedback sent from this version on.",
+      "A new app icon that matches the new look and stays sharp on large displays.",
+      "All headings on the Workspaces page now look the same."
+    ],
     "2.0.1": [
       "Your license is now checked each time CleanCutPDF starts and every hour while it is open, in the background. A changed name at the top of the window, a new end date, or a renewed license shows up by itself. You can still work offline for up to 30 days.",
       "If your administrator replaces your license key, CleanCutPDF switches to the new one by itself. There is nothing to type in."

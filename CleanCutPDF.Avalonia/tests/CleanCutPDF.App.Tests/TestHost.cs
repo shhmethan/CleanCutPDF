@@ -108,7 +108,8 @@ internal sealed class TestHost : IDisposable
             var client = new HttpClient(http ?? new OfflineHandler());
             services.AddSingleton(client);
             services.AddSingleton(sp => new LicenseRequestClient(new ServerConnection(client, server), sp.GetRequiredService<AppPaths>()));
-            services.AddSingleton(new FeedbackClient(new ServerConnection(client, server)));
+            services.AddSingleton(sp => new FeedbackReplies(new ServerConnection(client, server), sp.GetRequiredService<AppPaths>()));
+            services.AddSingleton(sp => new FeedbackClient(new ServerConnection(client, server), sp.GetRequiredService<FeedbackReplies>()));
         });
         _ = Get<MainWindowViewModel>(); // Every page exists before anything is opened, as in the app.
         Settings = Get<ISettingsService>();

@@ -15,7 +15,13 @@ namespace CleanCutPDF.App.Services;
 /// </summary>
 public sealed class ThemeService
 {
-    /// <summary>Fonts that ship inside the app, so they are there on every computer. The first is the default.</summary>
+    /// <summary>The default font. It comes with Windows and may not be shipped with the app, so it can be missing (macOS).</summary>
+    private const string PreferredFont = "Corbel";
+
+    /// <summary>The bundled font used when <see cref="PreferredFont"/> is not on this computer.</summary>
+    private const string FallbackFont = "Inter";
+
+    /// <summary>Fonts that ship inside the app, so they are there on every computer.</summary>
     public static readonly IReadOnlyList<string> BundledFonts = ["Caladea", "Comic Neue", "Inter"];
 
     private const string BundledFolder = "avares://CleanCutPDF/Assets/Fonts#";
@@ -23,6 +29,9 @@ public sealed class ThemeService
     /// <summary>The 1.x font choices, offered when Windows has them.</summary>
     public static readonly IReadOnlyList<string> FontChoices =
         ["Segoe UI", "Arial", "Tahoma", "Verdana", "Consolas", "Courier New"];
+
+    /// <summary>The font used when none was chosen.</summary>
+    public static string DefaultFontName => IsInstalled(PreferredFont) ? PreferredFont : FallbackFont;
 
     private static ResourceDictionary? _applied;
     private static (AppThemeMode, AppAccent, string, int)? _appliedKey;
@@ -52,19 +61,18 @@ public sealed class ThemeService
     /// </summary>
     public static FontFamily ResolveFont(string? saved)
     {
-        var name = saved?.Trim() ?? "";
-        var bundled = BundledFonts.FirstOrDefault(f => f.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (bundled == "Inter")
-        {
-            return new FontFamily("fonts:Inter#Inter");
-        }
+        return Find(saved?.Trim() ?? "") ?? Find(DefaultFontName)!;
 
-        if (bundled is null && IsInstalled(name))
+        static FontFamily? Find(string name)
         {
-            return new FontFamily(name);
-        }
+            var bundled = BundledFonts.FirstOrDefault(f => f.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (bundled is not null)
+            {
+                return new FontFamily(bundled == "Inter" ? "fonts:Inter#Inter" : BundledFolder + bundled);
+            }
 
-        return new FontFamily(BundledFolder + (bundled ?? BundledFonts[0]));
+            return IsInstalled(name) ? new FontFamily(name) : null;
+        }
     }
 
     private static bool IsInstalled(string name)
@@ -145,11 +153,9 @@ public sealed class ThemeService
         resources["AppFontSizeIcon"] = size * 3;
         resources["ControlContentThemeFontSize"] = size; // Fluent text boxes, combo boxes, …
 
-        // Headings use Comic Neue with the default font only: someone who picks a font gets it everywhere.
         var family = ResolveFont(fontFamily);
         resources["AppFontFamily"] = family;
         resources["ContentControlThemeFontFamily"] = family;
-        resources["AppDisplayFontFamily"] = string.IsNullOrWhiteSpace(fontFamily) ? ResolveFont("Comic Neue") : family;
 
         return resources;
     }

@@ -198,6 +198,41 @@ public sealed class ServerPagesTests
     }));
 
     [Fact]
+    public Task A_reply_is_announced_read_and_kept_while_the_server_is_off() => HeadlessApp.RunAsync(() => WithServerAsync(async (host, route, admin) =>
+    {
+        host.Show();
+        var main = host.Get<MainWindowViewModel>();
+        var page = host.Get<FeedbackViewModel>();
+        page.Message = "Can the dates be longer?";
+        await page.SendCommand.ExecuteAsync(null);
+        var item = (await admin.GetFromJsonAsync<JsonElement>("admin/api/feedback"))[0];
+        Assert.True(item.GetProperty("canReply").GetBoolean());
+        await page.InitializeAsync();
+        Assert.False(page.HasUnread);
+
+        var path = $"admin/api/feedback/{item.GetProperty("id").GetString()}/reply";
+        Assert.True((await admin.PostAsJsonAsync(path, new { text = "Yes: choose YYYY-MM-DD on the Workspaces page.\nIt is under Field Library." })).IsSuccessStatusCode);
+        await page.InitializeAsync(); // As at the next start.
+        Assert.True(page.HasUnread);
+        TestHost.Settle();
+        host.Shot("feedback-reply-banner");
+        TestHost.Click(Button(host, "Read Reply"));
+        await TestHost.Until(() => !page.HasUnread, "the reply to be read");
+        Assert.Equal(AppPage.Feedback, main.SelectedNavigationItem!.Page);
+        Assert.Contains(host.All<SelectableTextBlock>(), t => t.IsEffectivelyVisible && t.Text!.StartsWith("Yes: choose", StringComparison.Ordinal));
+        host.Shot("feedback-reply");
+        Assert.NotEqual(JsonValueKind.Null, (await admin.GetFromJsonAsync<JsonElement>("admin/api/feedback"))[0].GetProperty("replies")[0].GetProperty("deliveredUtc").ValueKind);
+
+        // The next start with the server off: still there, and not new again.
+        route.ServerIsOff = true;
+        host.Go(AppPage.Inbox);
+        await page.InitializeAsync();
+        Assert.Equal((1, false), (page.Replies.Count, page.HasUnread));
+        await page.DeleteReplyCommand.ExecuteAsync(page.Replies[0]);
+        Assert.False(page.HasReplies);
+    }));
+
+    [Fact]
     public Task Without_a_server_neither_page_is_offered() => HeadlessApp.RunAsync(async () =>
     {
         using var host = new TestHost();
@@ -235,7 +270,7 @@ public sealed class ServerPagesTests
         page.Name = "Sam";
         TestHost.Click(Button(host, "Send Feedback"));
         await TestHost.Until(() => !page.IsBusy, "sending");
-        Assert.Equal(("Thank you! Your message was sent.", "", 0), (page.Status, page.Message, page.Files.Count));
+        Assert.Equal(("Thank you! Your message was sent. If there is a reply, it appears on this page.", "", 0), (page.Status, page.Message, page.Files.Count));
         Assert.Equal("Sam", host.Settings.Current.FeedbackName);
 
         var received = (await admin.GetFromJsonAsync<JsonElement>("admin/api/feedback"))[0];

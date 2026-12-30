@@ -19,6 +19,12 @@ public sealed class ServerTests
     private static LicenseRequestClient AppFor(ServerHost server, string name = "app") =>
         new(new ServerConnection(new HttpClient(), server.Address), new AppPaths(Path.Combine(server.Folder, "..", Path.GetFileName(server.Folder) + "-" + name)));
 
+    private static FeedbackClient FeedbackFor(ServerHost server, AppPaths paths, HttpMessageHandler? http = null)
+    {
+        var connection = new ServerConnection(new HttpClient(http ?? new HttpClientHandler()), server.Address);
+        return new FeedbackClient(connection, new FeedbackReplies(connection, paths));
+    }
+
     // ───── The whole flow ─────
 
     [Fact]
@@ -153,7 +159,7 @@ public sealed class ServerTests
         app.Forget();
         string[] reads = ["session", "requests", $"requests/{id}", "licenses", "feedback", "feedback/FB-1/attachments/0", "audit"];
         string[] writes = [$"requests/{id}/approve", $"requests/{id}/reject", $"requests/{id}/finish", $"requests/{id}/notes",
-            "licenses/revoke", "licenses/rename", "licenses/replace", "licenses/show-key", "licenses/add-key", "feedback/FB-1", "feedback/FB-1/delete", "logout"];
+            "licenses/revoke", "licenses/rename", "licenses/replace", "licenses/show-key", "licenses/add-key", "feedback/FB-1", "feedback/FB-1/reply", "feedback/FB-1/delete", "logout"];
         foreach (var path in reads)
         {
             Assert.Equal(HttpStatusCode.Unauthorized, (await server.AdminAsync(path)).Status);
@@ -283,7 +289,7 @@ public sealed class ServerTests
         var paths = new AppPaths(data.Path);
         var gate = new Laptop { Mode = "off" };
         await using var server = await ServerHost.StartAsync();
-        FeedbackOutbox NewOutbox() => new(new FeedbackClient(new ServerConnection(new HttpClient(gate), server.Address)), paths);
+        FeedbackOutbox NewOutbox() => new(FeedbackFor(server, paths, gate), paths);
         var outbox = NewOutbox();
         var message = new FeedbackMessage(Guid.NewGuid().ToString("N"), Core.Feedback.FeedbackKind.Problem, "Sam", "", "Offline note", [new FeedbackFile("a.pdf", "%PDF-1.4"u8.ToArray())]);
         await outbox.AddAsync(message, "2.0.0");
@@ -623,7 +629,8 @@ public sealed class ServerTests
     public async Task Feedback_arrives_with_its_files_once_and_can_be_worked_through()
     {
         await using var server = await ServerHost.StartAsync();
-        var client = new FeedbackClient(new ServerConnection(new HttpClient(), server.Address));
+        using var data = new TempFolder();
+        var client = FeedbackFor(server, new AppPaths(data.Path));
         byte[] png = [0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, 1, 2, 3];
         var pdf = Encoding.ASCII.GetBytes("%PDF-1.4 test");
         var message = new FeedbackMessage(Guid.NewGuid().ToString("N"), Core.Feedback.FeedbackKind.Idea, "Zoë", "",
@@ -656,10 +663,66 @@ public sealed class ServerTests
     }
 
     [Fact]
+    public async Task A_reply_reaches_only_the_computer_that_sent_the_feedback_and_only_once()
+    {
+        await using var server = await ServerHost.StartAsync();
+        using var mine = new TempFolder();
+        using var other = new TempFolder();
+        var gate = new Laptop();
+        var paths = new AppPaths(mine.Path);
+        FeedbackReplies Replies(AppPaths folder) => new(new ServerConnection(new HttpClient(gate), server.Address), folder);
+        FeedbackMessage Message(string text) => new(Guid.NewGuid().ToString("N"), Core.Feedback.FeedbackKind.Question, "", "", text, []);
+
+        var id = await FeedbackFor(server, paths).SendAsync(Message("Mine"), "2.0.2");
+        await FeedbackFor(server, new AppPaths(other.Path)).SendAsync(Message("Someone else's"), "2.0.2");
+        await server.SignInAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, (await server.AdminAsync($"feedback/{id}/reply", new { text = "  " })).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await server.AdminAsync($"feedback/{id}/reply", new { text = "Fixed!" })).Status);
+
+        var theirs = Replies(new AppPaths(other.Path));
+        Assert.Equal(0, await theirs.CheckAsync());
+        Assert.True(theirs.CanHaveReplies);
+        Assert.Equal(HttpStatusCode.NotFound, (await server.Http.GetAsync("api/feedback/replies")).StatusCode);
+
+        gate.Mode = "answer lost"; // Saved here, but the server does not hear that it arrived.
+        Assert.Equal(1, await Replies(paths).CheckAsync());
+        gate.Mode = "on";
+        var restarted = Replies(paths);
+        await server.AdminAsync($"feedback/{id}/reply", new { text = "And released." });
+        Assert.Equal(1, await restarted.CheckAsync());
+        Assert.Equal(["Fixed!", "And released."], restarted.Items.OrderBy(r => r.Text == "Fixed!" ? 0 : 1).Select(r => r.Text));
+        Assert.All(restarted.Items, r => Assert.Equal(("Mine", false), (r.Message, r.IsRead)));
+        Assert.Equal(0, await restarted.CheckAsync());
+
+        // The other computer cannot mark them either, and the server does not keep the secret itself.
+        var secret = JsonDocument.Parse(File.ReadAllText(paths.FeedbackRepliesFile)).RootElement.GetProperty("secret").GetString()!;
+        Assert.DoesNotContain(secret, server.AllFiles());
+        var item = (await server.AdminAsync("feedback?q=released")).Body[0];
+        Assert.All(item.GetProperty("replies").EnumerateArray(), r => Assert.NotEqual(JsonValueKind.Null, r.GetProperty("deliveredUtc").ValueKind));
+        Assert.False(item.TryGetProperty("replyHash", out _));
+    }
+
+    [Fact]
+    public async Task Feedback_from_an_older_app_is_accepted_but_cannot_be_answered()
+    {
+        await using var server = await ServerHost.StartAsync();
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent(Guid.NewGuid().ToString("N")), "clientId" }, { new StringContent("Idea"), "kind" }, { new StringContent("Old app"), "message" }
+        };
+        Assert.Equal(HttpStatusCode.OK, (await server.Http.PostAsync("api/feedback", form)).StatusCode);
+        await server.SignInAsync();
+        var item = (await server.AdminAsync("feedback")).Body[0];
+        Assert.False(item.GetProperty("canReply").GetBoolean());
+        Assert.Equal(HttpStatusCode.Conflict, (await server.AdminAsync($"feedback/{item.GetProperty("id").GetString()}/reply", new { text = "Hi" })).Status);
+    }
+
+    [Fact]
     public async Task Feedback_that_is_empty_disguised_or_too_large_is_refused_without_a_trace()
     {
         await using var server = await ServerHost.StartAsync(args: "--CleanCut:MaxAttachmentStorageBytes=1000");
-        var client = new FeedbackClient(new ServerConnection(new HttpClient(), server.Address));
+        using var data = new TempFolder();
+        var client = FeedbackFor(server, new AppPaths(data.Path));
         async Task<int?> Try(string text, params FeedbackFile[] files) => (await Assert.ThrowsAsync<ServerException>(() =>
             client.SendAsync(new FeedbackMessage(Guid.NewGuid().ToString("N"), Core.Feedback.FeedbackKind.Other, "", "", text, files), "2.0.0"))).Status;
 

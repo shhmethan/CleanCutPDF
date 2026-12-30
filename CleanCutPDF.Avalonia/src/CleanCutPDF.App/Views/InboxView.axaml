@@ -87,7 +87,7 @@
       <StackPanel IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center"
                   Spacing="10" IsHitTestVisible="False">
         <TextBlock Text="📂" FontSize="{DynamicResource AppFontSizeIcon}" HorizontalAlignment="Center" />
-        <TextBlock Text="No PDFs yet" Classes="display" FontSize="{DynamicResource AppFontSizeHeader}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+        <TextBlock Text="No PDFs yet" FontSize="{DynamicResource AppFontSizeHeader}" FontWeight="SemiBold" HorizontalAlignment="Center" />
         <TextBlock Text="Click Open PDFs… or drag and drop one or more PDF files here."
                    Classes="muted" HorizontalAlignment="Center" />
       </StackPanel>

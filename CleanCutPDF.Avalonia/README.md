@@ -114,7 +114,7 @@ PDF thread (`PdfiumRuntime`).
 | bblanchon.PDFium.Win32 / .macOS | Native PDFium: rendering and text extraction | Apache-2.0 / BSD |
 | PDFsharp 6 | Writing split PDFs (Phase 2) | MIT |
 | xUnit | Tests | Apache-2.0 |
-| Caladea, Comic Neue (`src/CleanCutPDF.App/Assets/Fonts`) | Fonts | SIL OFL 1.1 (license texts beside the fonts) |
+| Caladea, Comic Neue (`src/CleanCutPDF.App/Assets/Fonts`) | Optional fonts (the default, Corbel, comes with Windows and is not shipped) | SIL OFL 1.1 (license texts beside the fonts) |
 
 PDFtoImage was considered but rejected: it requires SkiaSharp 4.x while
 Avalonia 12 ships SkiaSharp 3.x.

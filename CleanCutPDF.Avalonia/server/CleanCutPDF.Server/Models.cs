@@ -43,6 +43,15 @@ public sealed class LicenseRequest
 
 public sealed record Attachment(string Name, string ContentType, long Size);
 
+/// <summary>An answer to feedback, waiting until the sender's app collects it.</summary>
+public sealed class FeedbackReply
+{
+    public required string Id { get; init; }
+    public required string Text { get; init; }
+    public DateTimeOffset SentUtc { get; init; }
+    public DateTimeOffset? DeliveredUtc { get; set; }
+}
+
 public sealed class FeedbackItem
 {
     public required string Id { get; init; }
@@ -55,6 +64,10 @@ public sealed class FeedbackItem
     public DateTimeOffset CreatedUtc { get; init; }
     public List<Attachment> Attachments { get; init; } = [];
     public FeedbackStatus Status { get; set; }
+
+    /// <summary>The hash of a secret only the sender's app has; it collects the replies. Blank from versions before 2.0.2.</summary>
+    public string ReplyHash { get; init; } = "";
+    public List<FeedbackReply> Replies { get; init; } = [];
     public string AdminNotes { get; set; } = "";
 }
 

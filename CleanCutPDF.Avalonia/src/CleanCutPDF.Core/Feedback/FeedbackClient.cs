@@ -11,7 +11,7 @@ public sealed record FeedbackFile(string Name, byte[] Content);
 public sealed record FeedbackMessage(string ClientId, FeedbackKind Kind, string Name, string Email, string Message, IReadOnlyList<FeedbackFile> Files);
 
 /// <summary>Sends feedback to the CleanCutPDF server, where only the admin can read it.</summary>
-public sealed class FeedbackClient(ServerConnection server)
+public sealed class FeedbackClient(ServerConnection server, FeedbackReplies replies)
 {
     // The server enforces the same limits.
     public const int MaxFiles = 5;
@@ -38,11 +38,21 @@ public sealed class FeedbackClient(ServerConnection server)
     /// <returns>The number of the message on the server.</returns>
     public async Task<string> SendAsync(FeedbackMessage message, string appVersion, CancellationToken cancellationToken = default)
     {
+        var replyHash = "";
+        try
+        {
+            replyHash = await replies.GetSecretHashAsync();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The message matters more than being able to answer it.
+        }
+
         using var form = new MultipartFormDataContent();
         foreach (var (name, value) in new[]
                  {
                      ("clientId", message.ClientId), ("kind", message.Kind.ToString()), ("name", message.Name), ("email", message.Email),
-                     ("message", message.Message), ("appVersion", appVersion)
+                     ("message", message.Message), ("appVersion", appVersion), ("replyHash", replyHash)
                  })
         {
             form.Add(new StringContent(value), name);
